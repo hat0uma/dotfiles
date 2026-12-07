@@ -247,15 +247,6 @@ return {
     keys = { "<C-n>", "<C-Down>", "<C-Up>" },
   },
   {
-    "iamcco/markdown-preview.nvim",
-    build = "cd app && npm install",
-    init = function()
-      vim.g.mkdp_filetypes = { "markdown" }
-    end,
-    ft = { "markdown" },
-    cond = not vim.g.vscode,
-  },
-  {
     "NvChad/nvim-colorizer.lua",
     config = function()
       require("colorizer").setup({
