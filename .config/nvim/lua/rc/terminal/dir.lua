@@ -27,16 +27,19 @@ function M.setup()
   vim.api.nvim_create_autocmd("TermRequest", {
     desc = "Handles OSC 7 dir change requests",
     callback = function(ev)
-      local val, n = string.gsub(ev.data.sequence, "\027]7;file://[^/]*", "")
-      if n > 0 then
-        -- OSC 7: dir-change
-        local dir = val
-        if vim.fn.isdirectory(dir) == 0 then
-          vim.notify(string.format("invalid dir: %s, uri: %s", dir, uri))
-          return
-        end
-        vim.cmd.bcd(dir)
+      local uri = ev.data.sequence:match("^\027%]7;(file://.*)$")
+      if not uri then
+        return
       end
+
+      local dir = vim.uri_to_fname(uri)
+
+      if vim.fn.isdirectory(dir) == 0 then
+        vim.notify(string.format("invalid dir: %s, uri: %s", dir, uri))
+        return
+      end
+
+      vim.cmd.bcd(dir)
     end,
   })
 end
