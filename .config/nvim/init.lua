@@ -197,3 +197,33 @@ vim.api.nvim_create_autocmd("VimLeave", {
     set_wezterm_user_var("IS_NVIM", false)
   end,
 })
+
+--- Neovide (Windows): record last-focused server pipe for neovide-open.exe
+if vim.g.neovide and vim.fn.has("win32") == 1 then
+  local state_dir = vim.fn.stdpath("state")
+  local state_file = vim.fs.joinpath(state_dir, "neovide-last-server")
+  local group = vim.api.nvim_create_augroup("neovide-last-server", { clear = true })
+
+  local function write_last_server()
+    local server = vim.v.servername
+    if not server or server == "" then
+      return
+    end
+    vim.fn.mkdir(state_dir, "p")
+    pcall(vim.fn.writefile, { server }, state_file)
+  end
+
+  vim.api.nvim_create_autocmd({ "VimEnter", "FocusGained" }, {
+    group = group,
+    callback = write_last_server,
+  })
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = group,
+    callback = function()
+      local ok, lines = pcall(vim.fn.readfile, state_file)
+      if ok and lines[1] == vim.v.servername then
+        pcall(vim.fn.delete, state_file)
+      end
+    end,
+  })
+end

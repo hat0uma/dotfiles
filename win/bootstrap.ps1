@@ -10,5 +10,6 @@ Set-Location dotfiles
 .\win\setup_envs.ps1
 .\win\setup_links.ps1
 .\win\setup_profile.ps1
+.\win\setup_neovide_open.ps1
 make neovim
 

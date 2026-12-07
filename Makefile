@@ -1,4 +1,4 @@
-.PHONY: link cli gui sdk neovim neovim_plugin neovim_paser neovim_server setup-wsl-kali
+.PHONY: link cli gui sdk neovim neovim_plugin neovim_paser neovim_server setup-wsl-kali neovide-open neovide-open-uninstall
 
 CONFIG_DIRS = $(sort $(abspath $(dir $(wildcard .config/*/))))
 link:
@@ -57,5 +57,11 @@ setup-wsl-kali:
 	make neovim_plugin
 	make neovim_parser
 	make neovim_server
+
+neovide-open:
+	$(MAKE) -C win/neovide-open install
+
+neovide-open-uninstall:
+	$(MAKE) -C win/neovide-open uninstall
 
 
