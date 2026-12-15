@@ -195,60 +195,24 @@ if not vim.g.vscode then
 end
 
 local function should_load_lazy_sync(applied)
-  if vim.env.VIM_SYNC_LAZY == "1" then
+  if vim.env.VIM_SYNC_LAZY == "1" or vim.g.vscode or not applied then
     return true
   end
-  if vim.g.vscode then
-    return true
-  end
-  if vim.tbl_contains(vim.v.argv, "--headless") then
-    return true
-  end
-  if not applied then
-    return true
-  end
-
-  local flags_with_arg = {
-    ["--cmd"] = true,
-    ["--listen"] = true,
-    ["--server"] = true,
-    ["--startuptime"] = true,
-    ["--remote-send"] = true,
-    ["--remote-expr"] = true,
-    ["-u"] = true,
-    ["-i"] = true,
-    ["-s"] = true,
-    ["-w"] = true,
-    ["-W"] = true,
-    ["-t"] = true,
-    ["-q"] = true,
-  }
-
-  local end_of_opts = false
-  local i = 2
-  local argc = #vim.v.argv
-  while i <= argc do
-    local arg = vim.v.argv[i]
-    if not end_of_opts then
-      if arg == "--" then
-        end_of_opts = true
-      elseif arg == "-c" or arg == "-S" or arg == "-l" or vim.startswith(arg, "+") or arg:match("^%-[cSl]") then
-        return true
-      elseif flags_with_arg[arg] then
-        i = i + 1
-      elseif vim.startswith(arg, "-") then
-        -- Non-value CLI flag (e.g. --embed, -n, -R)
-      elseif vim.fn.isdirectory(arg) == 1 then
-        return true
-      end
-    else
-      if vim.fn.isdirectory(arg) == 1 then
-        return true
-      end
+  for _, arg in ipairs(vim.v.argv) do
+    if arg == "--" then
+      break
     end
-    i = i + 1
+    -- No UI to wait for, or startup commands that may use plugin commands.
+    if arg == "--headless" or arg == "-c" or arg == "-S" or arg == "-l" or vim.startswith(arg, "+") then
+      return true
+    end
   end
-
+  -- A directory argument: the file explorer takes over its buffer at startup.
+  for _, file in ipairs(vim.fn.argv()) do
+    if vim.fn.isdirectory(file) == 1 then
+      return true
+    end
+  end
   return false
 end
 
