@@ -3,30 +3,30 @@ local M = {}
 local api = vim.api
 local uv = vim.uv
 
-local GIT_ICON = "\u{e725}"
+local GIT_ICON = ""
 local DIAG_ICONS = {
-  error = "\u{f015a} ",
-  warn = "\u{f002a} ",
-  info = "\u{f02fd} ",
-  hint = "\u{f0336} ",
+  error = "󰅚 ",
+  warn = "󰀪 ",
+  info = "󰋽 ",
+  hint = "󰌶 ",
 }
 local OVERSEER_ICONS = {
-  FAILURE = "\u{f015a} ",
-  CANCELED = "\u{f46e} ",
-  SUCCESS = "\u{f0134} ",
-  RUNNING = "\u{f046e} ",
+  FAILURE = "󰅚 ",
+  CANCELED = " ",
+  SUCCESS = "󰄴 ",
+  RUNNING = "󰑮 ",
 }
 local SPINNER_FRAMES = {
-  "\u{280b}",
-  "\u{2819}",
-  "\u{2839}",
-  "\u{2838}",
-  "\u{283c}",
-  "\u{2834}",
-  "\u{2826}",
-  "\u{2827}",
-  "\u{2807}",
-  "\u{280f}",
+  "⠋",
+  "⠙",
+  "⠹",
+  "⠸",
+  "⠼",
+  "⠴",
+  "⠦",
+  "⠧",
+  "⠇",
+  "⠏",
 }
 
 -- Matches rose-pine-dawn + rosepine.lua overrides without requiring rose-pine at startup.
