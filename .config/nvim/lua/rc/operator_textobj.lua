@@ -315,7 +315,271 @@ local function select_multiblock(is_inner)
   }
 end
 
+-- Surround: sa / sd / sr operators, after rhysd/vim-operator-surround --------
+-- sa{motion}{block}  add a block around the motion
+-- sd{textobj}        delete the block at both ends of the text object
+-- sr{textobj}{block} replace that block
+
+-- Input keys -> block. A key not listed surrounds with the input itself.
+local SURROUND_BLOCKS = {
+  { keys = { "(", ")" }, block = { "(", ")" } },
+  { keys = { "[", "]" }, block = { "[", "]" } },
+  { keys = { "{", "}" }, block = { "{", "}" } },
+  { keys = { "<", ">" }, block = { "<", ">" } },
+  { keys = { '"' }, block = { '"', '"' } },
+  { keys = { "'" }, block = { "'", "'" } },
+  { keys = { "`" }, block = { "`", "`" } },
+  { keys = { " (", " )" }, block = { "( ", " )" } },
+  { keys = { " {", " }" }, block = { "{ ", " }" } },
+}
+
+-- The block given to the last sa / sr, reused by `.`.
+local surround = { block = nil, from_keymap = false }
+
+--- Read keys until they name a block (or can no longer prefix one).
+---@return string[]? { open, close }
+local function read_block()
+  local input = ""
+  while true do
+    local ok, char = pcall(vim.fn.getcharstr)
+    if not ok or char == "\27" or char == "\3" then
+      return nil
+    end
+    input = input .. char
+    local prefix = false
+    for _, b in ipairs(SURROUND_BLOCKS) do
+      for _, key in ipairs(b.keys) do
+        if key == input then
+          return b.block
+        end
+        prefix = prefix or vim.startswith(key, input)
+      end
+    end
+    if not prefix then
+      return { input, input }
+    end
+  end
+end
+
+--- The block for this sa / sr: asked for when typed, reused by `.`.
+local function block_for_op()
+  if surround.from_keymap then
+    surround.from_keymap = false
+    surround.block = read_block()
+  end
+  return surround.block
+end
+
+--- Byte position just after the character at `pos` ({lnum, col}).
+local function char_end(pos)
+  local text = vim.fn.getline(pos[1]):sub(pos[2])
+  return pos[2] + math.max(#vim.fn.strcharpart(text, 0, 1), 1) - 1
+end
+
+local function blank_at(pos)
+  local line = vim.fn.getline(pos[1])
+  return pos[2] > #line or line:sub(pos[2], pos[2]):match("%s") ~= nil
+end
+
+--- First/last non-blank positions within `s`..`e` (inclusive), or nil.
+local function trim_region(s, e)
+  local first, last = vim.deepcopy(s), vim.deepcopy(e)
+  while pos_le(first, last) and blank_at(first) do
+    first = pos_next(first)
+  end
+  while pos_le(first, last) and blank_at(last) do
+    if pos_eq(last, { 1, 1 }) then
+      return nil
+    end
+    last = pos_prev(last)
+  end
+  if pos_lt(last, first) then
+    return nil
+  end
+  return first, last
+end
+
+local function insert_at(lnum, col, text)
+  col = math.min(col, #vim.fn.getline(lnum) + 1)
+  vim.api.nvim_buf_set_text(0, lnum - 1, col - 1, lnum - 1, col - 1, { text })
+end
+
+--- Surround `s`..`e` (inclusive, {lnum, col}); the end first so `s` stays valid.
+local function add_block(s, e, block)
+  insert_at(e[1], char_end(e) + 1, block[2])
+  insert_at(s[1], s[2], block[1])
+end
+
+local function operator_marks()
+  local s = vim.api.nvim_buf_get_mark(0, "[")
+  local e = vim.api.nvim_buf_get_mark(0, "]")
+  return { s[1], s[2] + 1 }, { e[1], e[2] + 1 }
+end
+
+--- The per-line {start, end} positions of a blockwise operator region.
+local function block_segments()
+  local segments = {}
+  for _, seg in ipairs(vim.fn.getregionpos(vim.fn.getpos("'["), vim.fn.getpos("']"), { type = "\22" })) do
+    local first, last = seg[1], seg[2]
+    if vim.fn.getline(first[2]):match("%S") and last[3] > 0 then
+      table.insert(segments, { { first[2], first[3] }, { last[2], math.min(last[3], #vim.fn.getline(last[2])) } })
+    end
+  end
+  return segments
+end
+
+local function append(wise, block)
+  if wise == "line" then
+    local s, e = operator_marks()
+    local last = vim.fn.getline(e[1])
+    insert_at(e[1], #last + 1, block[2])
+    insert_at(s[1], 1, block[1])
+  elseif wise == "block" then
+    local segments = block_segments()
+    for i = #segments, 1, -1 do
+      add_block(segments[i][1], segments[i][2], block)
+    end
+  else
+    local s, e = operator_marks()
+    -- Skip the blanks at both ends unless that is all there is.
+    local first, last = trim_region(s, e)
+    add_block(first or s, last or e, block)
+  end
+end
+
+--- The block at both ends of `s`..`e` (blanks skipped): a known block, else
+--- the longest run of the same characters at both ends ("**bold**").
+---@return { open: integer[], close: integer[], block: string[] }?
+local function find_block(s, e)
+  local first, last = trim_region(s, e)
+  if not first then
+    return nil
+  end
+  -- The region's text from its first and up to its last non-blank character.
+  local head, tail
+  if first[1] == last[1] then
+    head = vim.fn.getline(first[1]):sub(first[2], char_end(last))
+    tail = head
+  else
+    head = vim.fn.getline(first[1]):sub(first[2])
+    tail = vim.fn.getline(last[1]):sub(1, char_end(last))
+  end
+  local function found(open, close)
+    local close_pos = { last[1], char_end(last) - #close + 1 }
+    if first[1] == last[1] and close_pos[2] < first[2] + #open then
+      return nil -- the two ends overlap
+    end
+    return { open = first, close = close_pos, block = { open, close } }
+  end
+  for _, b in ipairs(SURROUND_BLOCKS) do
+    local open, close = b.block[1], b.block[2]
+    if vim.startswith(head, open) and vim.endswith(tail, close) then
+      local hit = found(open, close)
+      if hit then
+        return hit
+      end
+    end
+  end
+  -- Compare whole characters: a byte-wise run would split multibyte ones.
+  local head_chars, tail_chars = vim.fn.strchars(head), vim.fn.strchars(tail)
+  local n = 0
+  while
+    n < head_chars
+    and n < tail_chars
+    and (first[1] ~= last[1] or 2 * (n + 1) <= head_chars)
+    and vim.fn.strcharpart(head, n, 1) == vim.fn.strcharpart(tail, tail_chars - 1 - n, 1)
+  do
+    n = n + 1
+  end
+  if n > 0 then
+    local run = vim.fn.strcharpart(head, 0, n)
+    return found(run, run)
+  end
+  return nil
+end
+
+--- Replace (or delete, with no `block`) the block at both ends of `s`..`e`.
+local function replace_block(s, e, block)
+  local hit = find_block(s, e)
+  if not hit then
+    vim.notify("no block matches to the region", vim.log.levels.WARN)
+    return
+  end
+  local c, o = hit.close, hit.open
+  vim.api.nvim_buf_set_text(0, c[1] - 1, c[2] - 1, c[1] - 1, c[2] - 1 + #hit.block[2], { block and block[2] or "" })
+  vim.api.nvim_buf_set_text(0, o[1] - 1, o[2] - 1, o[1] - 1, o[2] - 1 + #hit.block[1], { block and block[1] or "" })
+end
+
+local function replace(wise, block)
+  if wise == "block" then
+    local segments = block_segments()
+    for i = #segments, 1, -1 do
+      replace_block(segments[i][1], segments[i][2], block)
+    end
+  else
+    local s, e = operator_marks()
+    if wise == "line" then
+      s[2], e[2] = 1, math.max(#vim.fn.getline(e[1]), 1)
+    end
+    replace_block(s, e, block)
+  end
+end
+
+--- Run `f` and put the cursor back where it was (as vim-operator-surround).
+local function keep_cursor(f)
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  f()
+  cursor[1] = math.min(cursor[1], vim.api.nvim_buf_line_count(0))
+  cursor[2] = math.min(cursor[2], math.max(#vim.fn.getline(cursor[1]) - 1, 0))
+  vim.api.nvim_win_set_cursor(0, cursor)
+end
+
+function M._surround_append(wise)
+  local block = block_for_op()
+  if block then
+    keep_cursor(function()
+      append(wise, block)
+    end)
+  end
+end
+
+function M._surround_delete(wise)
+  keep_cursor(function()
+    replace(wise, nil)
+  end)
+end
+
+function M._surround_replace(wise)
+  local block = block_for_op() -- asked first, before any change (undo)
+  if block then
+    keep_cursor(function()
+      replace(wise, block)
+    end)
+  end
+end
+
+local function surround_maps()
+  local function op(name, motion)
+    return function()
+      surround.from_keymap = true
+      vim.go.operatorfunc = "v:lua.require'rc.operator_textobj'." .. name
+      return "g@" .. (motion or "")
+    end
+  end
+  local function map(mode, lhs, rhs, desc, remap)
+    vim.keymap.set(mode, lhs, rhs, { expr = true, silent = true, remap = remap, desc = desc })
+  end
+  map({ "n", "x" }, "sa", op("_surround_append"), "Surround: add a block")
+  map("n", "sasa", op("_surround_append", "_"), "Surround: add a block around the line")
+  map({ "n", "x" }, "sd", op("_surround_delete"), "Surround: delete the block of a text object")
+  map({ "n", "x" }, "sr", op("_surround_replace"), "Surround: replace the block of a text object")
+  -- With the multiblock text object: the nearest block around the cursor.
+  map("n", "sdd", op("_surround_delete", "ab"), "Surround: delete the nearest block", true)
+  map("n", "srr", op("_surround_replace", "ab"), "Surround: replace the nearest block", true)
+end
+
 function M.setup()
+  surround_maps()
   vim.keymap.set({ "n", "x" }, "_", function()
     replace_register = vim.v.register
     vim.go.operatorfunc = "v:lua.require'rc.operator_textobj'._replace"
