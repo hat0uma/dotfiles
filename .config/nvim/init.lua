@@ -274,29 +274,36 @@ rc.terminal.setup()
 rc.winbar.setup()
 rc.scratch.setup()
 rc.editor.setup()
-rc.ambiwidth.setup()
+if not vim.g.vima then
+  rc.ambiwidth.setup()
+else
+  -- vima does not source ginit.vim: apply the GUI font (Nerd Font fallback) and font-size keys.
+  require("ginit")
+end
 rc.curcenter.setup()
 rc.operator_textobj.setup()
 -- rc.git.autofetch.enable()
 -- rc.projectrc.setup()
 
 --- Wezterm
-local function set_wezterm_user_var(key, value)
-  io.write(string.format("\027]1337;SetUserVar=%s=%s\a", key, vim.base64.encode(tostring(value))))
+if vim.env.TERM_PROGRAM == "WezTerm" and not vim.g.vima and not vim.g.neovide then
+  local function set_wezterm_user_var(key, value)
+    io.write(string.format("\027]1337;SetUserVar=%s=%s\a", key, vim.base64.encode(tostring(value))))
+  end
+
+  vim.api.nvim_create_autocmd("VimEnter", {
+    callback = function()
+      set_wezterm_user_var("IS_NVIM", true)
+    end,
+  })
+
+  -- Reset variable when exiting Neovim
+  vim.api.nvim_create_autocmd("VimLeave", {
+    callback = function()
+      set_wezterm_user_var("IS_NVIM", false)
+    end,
+  })
 end
-
-vim.api.nvim_create_autocmd("VimEnter", {
-  callback = function()
-    set_wezterm_user_var("IS_NVIM", true)
-  end,
-})
-
--- Reset variable when exiting Neovim
-vim.api.nvim_create_autocmd("VimLeave", {
-  callback = function()
-    set_wezterm_user_var("IS_NVIM", false)
-  end,
-})
 
 --- Neovide (Windows): record last-focused server pipe for neovide-open.exe
 if vim.g.neovide and vim.fn.has("win32") == 1 then

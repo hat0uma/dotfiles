@@ -18,7 +18,7 @@ end
 
 function M.exec()
   local gui_running = vim.fn.has("gui_running") == 1
-  if not gui_running or vim.g.neovide then
+  if not gui_running or vim.g.neovide or vim.g.vima then
     M._builtin_restart()
   else
     M._gui_restart()
