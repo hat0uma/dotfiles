@@ -1,11 +1,75 @@
 local M = {}
 
+--- rust_analyzer root: the nearest Cargo.toml directory, or the closest
+--- ancestor whose Cargo.toml declares [workspace]. nvim-lspconfig's default
+--- runs `rustc --print sysroot` / `cargo metadata` synchronously and blocks
+--- the UI. Library sources (rustup toolchains, cargo registry/git) join the
+--- running client instead of starting a new one.
+---@param bufnr integer
+---@param on_dir fun(dir?: string)
+local function rust_root_dir(bufnr, on_dir)
+  local fname = vim.api.nvim_buf_get_name(bufnr)
+  local cargo_home = vim.fs.normalize(vim.env.CARGO_HOME or "~/.cargo")
+  local rustup_home = vim.fs.normalize(vim.env.RUSTUP_HOME or "~/.rustup")
+  local client = vim.lsp.get_clients({ name = "rust_analyzer" })[1]
+  if client then
+    for _, lib in ipairs({ rustup_home .. "/toolchains", cargo_home .. "/registry/src", cargo_home .. "/git/checkouts" }) do
+      if vim.fs.relpath(lib, fname) then
+        return on_dir(client.config.root_dir)
+      end
+    end
+  end
+
+  local crate = vim.fs.root(fname, "Cargo.toml")
+  if not crate then
+    return on_dir(vim.fs.root(fname, { "rust-project.json", ".git" }))
+  end
+  local dir = crate
+  repeat
+    local f = io.open(dir .. "/Cargo.toml")
+    if f then
+      local toml = f:read("*a")
+      f:close()
+      if toml:match("^%s*%[workspace%]") or toml:match("\n%s*%[workspace%]") then
+        return on_dir(dir)
+      end
+    end
+    local parent = vim.fs.dirname(dir)
+    local done = parent == dir
+    dir = parent
+  until done
+  on_dir(crate)
+end
+
 ---@type table<string,vim.lsp.Config>
 M.configurations = {
-  astro = {},
-  bashls = {},
-  biome = {},
-  jdtls = {},
+  astro = {
+    filetypes = { "astro" },
+  },
+  bashls = {
+    filetypes = { "bash", "sh" },
+  },
+  biome = {
+    filetypes = {
+      "astro",
+      "css",
+      "graphql",
+      "html",
+      "javascript",
+      "javascriptreact",
+      "json",
+      "jsonc",
+      "markdown",
+      "svelte",
+      "typescript",
+      "typescriptreact",
+      "vue",
+      "yaml",
+    },
+  },
+  jdtls = {
+    filetypes = { "java" },
+  },
   -- lua_ls = {
   --   settings = {
   --     Lua = {
@@ -42,6 +106,7 @@ M.configurations = {
   --   },
   -- },
   emmylua_ls = {
+    filetypes = { "lua" },
     on_init = function(client)
       -- If the workspace has its own emmylua_ls/lua_ls config file, defer to it.
       if client.workspace_folders then
@@ -72,9 +137,14 @@ M.configurations = {
       },
     },
   },
-  vimls = {},
-  dockerls = {},
+  vimls = {
+    filetypes = { "vim" },
+  },
+  dockerls = {
+    filetypes = { "dockerfile" },
+  },
   pyright = {
+    filetypes = { "python" },
     on_init = function(client) ---@param client vim.lsp.Client
       if not client.config.root_dir then
         return
@@ -98,14 +168,19 @@ M.configurations = {
       ".git",
     },
   },
-  rust_analyzer = {},
+  rust_analyzer = {
+    filetypes = { "rust" },
+    root_dir = rust_root_dir,
+  },
   clangd = {
+    filetypes = { "c", "cpp", "objc", "objcpp", "cuda" },
     cmd = { "clangd", "--background-index", "--clang-tidy" },
     capabilities = {
       offsetEncoding = "utf-16",
     },
   },
   powershell_es = {
+    filetypes = { "ps1" },
     on_attach = function(client, bufnr)
       client.server_capabilities.semanticTokensProvider = nil
     end,
@@ -117,6 +192,7 @@ M.configurations = {
     -- shell = "powershell.exe",
   },
   denols = {
+    filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
     -- single_file_support = true,
     workspace_required = true,
     root_markers = {
@@ -138,6 +214,7 @@ M.configurations = {
     },
   },
   ruff = {
+    filetypes = { "python" },
     root_markers = {
       "pyproject.toml",
       "ruff.toml",
@@ -166,6 +243,7 @@ M.configurations = {
     },
   },
   roslyn_ls = {
+    filetypes = { "cs" },
     offset_encoding = "utf-16",
     cmd = {
       "Microsoft.CodeAnalysis.LanguageServer",
@@ -176,8 +254,20 @@ M.configurations = {
       vim.fn.stdpath("cache"),
     },
   },
-  marksman = {},
+  marksman = {
+    filetypes = { "markdown", "markdown.mdx" },
+  },
   eslint = {
+    filetypes = {
+      "javascript",
+      "javascriptreact",
+      "typescript",
+      "typescriptreact",
+      "vue",
+      "svelte",
+      "astro",
+      "htmlangular",
+    },
     -- on_new_config = function(config, new_root_dir)
     --   local lspconfig = require "lspconfig"
     --   local util = require "lspconfig.util"
@@ -202,9 +292,15 @@ M.configurations = {
     --   end
     -- end,
   },
-  hls = {},
-  html = {},
-  cssls = {},
+  hls = {
+    filetypes = { "haskell", "lhaskell" },
+  },
+  html = {
+    filetypes = { "html" },
+  },
+  cssls = {
+    filetypes = { "css", "scss", "less" },
+  },
   -- omnisharp = {
   --   settings = {
   --     RoslynExtensionsOptions = {
@@ -232,6 +328,7 @@ M.configurations = {
   --   single_file_support = false,
   -- },
   jsonls = {
+    filetypes = { "json", "jsonc" },
     single_file_support = true,
     root_dir = nil,
     before_init = function(_, config)
