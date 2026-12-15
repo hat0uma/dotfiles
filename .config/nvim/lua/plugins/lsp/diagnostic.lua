@@ -1,3 +1,7 @@
+local function show_diagnostic(_, bufnr)
+  vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+end
+
 return {
   setup = function()
     vim.diagnostic.config({
@@ -19,9 +23,7 @@ return {
         },
       },
       severity_sort = true,
-      jump = {
-        float = true,
-      },
+      jump = { on_jump = show_diagnostic },
     })
   end,
 
@@ -31,13 +33,13 @@ return {
       vim.diagnostic.config({
         virtual_lines = true,
         virtual_text = false,
-        jump = { float = false },
+        jump = {},
       })
     elseif mode == "virtual_text" then
       vim.diagnostic.config({
         virtual_lines = false,
         virtual_text = true,
-        jump = { float = true },
+        jump = { on_jump = show_diagnostic },
       })
     else
       vim.notify("unknown argument " .. mode, vim.log.levels.ERROR)
