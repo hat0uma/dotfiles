@@ -1,15 +1,26 @@
-local capabilities -- set when nvim-lspconfig loads
+--- Server configs live in after/lsp/<name>.lua (merged over nvim-lspconfig's
+--- lsp/<name>.lua by Neovim). A server is enabled the first time a buffer of
+--- one of its `filetypes` appears: enabling all of them up front resolves every
+--- config at startup (~37ms; roslyn_ls alone ~12ms). gopls is set up by go.nvim.
 
-local function server_opts(name)
-  local servers = require("plugins.lsp.server").configurations
-  return vim.tbl_deep_extend("force", { capabilities = capabilities }, servers[name])
+---@type table<string, string[]>?
+local server_filetypes
+
+--- Server name -> filetypes, read from our after/lsp/*.lua.
+---@return table<string, string[]>
+local function filetypes_by_server()
+  if not server_filetypes then
+    server_filetypes = {}
+    local dir = vim.fs.joinpath(vim.fn.stdpath("config"), "after", "lsp")
+    for file in vim.fs.dir(dir) do
+      local name = file:match("^(.+)%.lua$")
+      if name and name ~= "gopls" then
+        server_filetypes[name] = dofile(vim.fs.joinpath(dir, file)).filetypes or {}
+      end
+    end
+  end
+  return server_filetypes
 end
-
---- Enable the servers whose `filetypes` (lua/plugins/lsp/server.lua) cover
---- `ft`, the first time such a buffer appears. Enabling every server up front
---- loaded nvim-lspconfig and resolved all configs on each startup.
---- gopls is set up by go.nvim.
-local enabled = {} ---@type table<string, true>
 
 ---@param filetypes string[]
 ---@param ft string a filetype, possibly compound ("cpp.doxygen")
@@ -25,26 +36,24 @@ local function covers(filetypes, ft)
   return false
 end
 
+local enabled = {} ---@type table<string, true>
+
 local function enable_for(ft)
   if ft == "" then
     return
   end
   local names = {}
-  for name, opts in pairs(require("plugins.lsp.server").configurations) do
-    if not enabled[name] and name ~= "gopls" and covers(opts.filetypes or {}, ft) then
+  for name, fts in pairs(filetypes_by_server()) do
+    if not enabled[name] and covers(fts, ft) then
+      enabled[name] = true
       names[#names + 1] = name
     end
   end
-  if #names == 0 then
-    return
+  if #names > 0 then
+    require("lazy").load({ plugins = { "nvim-lspconfig" } })
+    -- After VimEnter this also runs FileType for the buffers already open.
+    vim.lsp.enable(names)
   end
-  require("lazy").load({ plugins = { "nvim-lspconfig" } })
-  for _, name in ipairs(names) do
-    enabled[name] = true
-    vim.lsp.config(name, server_opts(name))
-  end
-  -- After VimEnter this also runs FileType for the buffers already open.
-  vim.lsp.enable(names)
 end
 
 return {
@@ -97,8 +106,34 @@ return {
     end,
     config = function()
       require("mason").setup({ PATH = vim.env.MASON and "skip" or "prepend" })
+      vim.api.nvim_create_user_command("MasonInstallDefaults", function()
+        vim.cmd.MasonInstall({
+          "css-lsp",
+          "eslint-lsp",
+          "json-lsp",
+          "lua-language-server",
+          "markdownlint-cli2",
+          "powershell-editor-services",
+          "prettierd",
+          "pyright",
+          "ruff",
+          "mypy",
+          "shellcheck",
+          "shfmt",
+          "stylua",
+          "typescript-language-server",
+        })
+      end, { desc = "Install the usual LSP servers and tools" })
     end,
-    cmd = { "Mason", "MasonInstall", "MasonUninstall", "MasonUninstallAll", "MasonUpdate", "MasonLog" },
+    cmd = {
+      "Mason",
+      "MasonInstall",
+      "MasonInstallDefaults",
+      "MasonUninstall",
+      "MasonUninstallAll",
+      "MasonUpdate",
+      "MasonLog",
+    },
   },
   {
     "folke/lazydev.nvim",
@@ -130,12 +165,11 @@ return {
     config = function()
       if vim.fn.executable("gopls") == 1 then
         require("go").setup({
-          lsp_cfg = server_opts("gopls"),
+          lsp_cfg = vim.lsp.config.gopls,
           lsp_keymaps = false,
           diagnostic_hdlr = false,
         })
       else
-        vim.lsp.config("gopls", server_opts("gopls"))
         vim.lsp.enable("gopls")
       end
     end,
@@ -190,12 +224,13 @@ return {
       require("lspconfig")
       require("plugins.lsp.handlers").setup()
 
-      capabilities = require("plugins.completion").get_lsp_capabilities()
+      local capabilities = require("plugins.completion").get_lsp_capabilities()
       capabilities.textDocument.completion.completionItem.snippetSupport = true
       capabilities.textDocument.foldingRange = {
         dynamicRegistration = false,
         lineFoldingOnly = true,
       }
+      vim.lsp.config("*", { capabilities = capabilities })
 
       -- autocmd for lsp attach
       vim.api.nvim_create_autocmd("LspAttach", {
