@@ -18,7 +18,7 @@ return {
     cmd = { "GitLink" },
   },
   {
-    "NeogitOrg/neogit",
+    "hat0uma/neogit",
     init = function()
       if rc.sys.is_windows then
         local git_path = vim.fn.resolve(vim.fn.exepath("git"))
