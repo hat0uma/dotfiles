@@ -1,7 +1,29 @@
 return {
   "stevearc/oil.nvim",
   init = function()
-    vim.keymap.set("n", "<leader>e", require("plugins.oil.util").open, { desc = "Open current file directory" })
+    vim.keymap.set("n", "<leader>e", function()
+      require("plugins.oil.util").open()
+    end, { desc = "Open current file directory" })
+
+    if vim.fn.argc(-1) > 0 then
+      for i = 0, vim.fn.argc(-1) - 1 do
+        local arg = vim.fn.argv(i)
+        if type(arg) == "string" and vim.fn.isdirectory(arg) == 1 then
+          require("oil")
+          return
+        end
+      end
+    end
+
+    vim.api.nvim_create_autocmd("BufEnter", {
+      group = vim.api.nvim_create_augroup("rc.oil.hijack", { clear = true }),
+      callback = function(ev)
+        if ev.file ~= "" and vim.fn.isdirectory(ev.file) == 1 then
+          vim.api.nvim_del_augroup_by_name("rc.oil.hijack")
+          require("oil")
+        end
+      end,
+    })
   end,
   cond = not vim.g.vscode,
   config = function()

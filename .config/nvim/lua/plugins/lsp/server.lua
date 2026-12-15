@@ -234,9 +234,11 @@ M.configurations = {
   jsonls = {
     single_file_support = true,
     root_dir = nil,
+    before_init = function(_, config)
+      config.settings.json.schemas = require("schemastore").json.schemas()
+    end,
     settings = {
       json = {
-        schemas = require("schemastore").json.schemas(),
         validate = { enable = true },
         format = {
           enable = true,

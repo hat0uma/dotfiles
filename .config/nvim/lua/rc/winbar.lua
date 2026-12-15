@@ -19,16 +19,17 @@ end
 
 local config = {
   default = function()
-    local success, navic = pcall(require, "nvim-navic")
-    if success then
+    local navic = package.loaded["nvim-navic"]
+    if navic then
       return navic.get_location()
-    else
-      return ""
     end
+    return ""
   end,
   ft = {
     oil = oil_location,
-    trouble = require("plugins.trouble").winbar,
+    trouble = function()
+      return require("plugins.trouble").winbar()
+    end,
   },
 }
 

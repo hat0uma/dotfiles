@@ -117,8 +117,9 @@ return {
         detection_methods = { "pattern", "lsp" },
         ignore_lsp = { "null-ls" },
       })
+      require("project_nvim.project").on_buf_enter()
     end,
-    event = "BufReadPost",
+    event = "VeryLazy",
   },
   {
     "danymat/neogen",
@@ -172,14 +173,29 @@ return {
   },
   {
     "andymass/vim-matchup",
-    event = "BufReadPost",
-    cond = not vim.g.vscode,
-    config = function()
+    event = "VeryLazy",
+    init = function()
+      -- Matchup clears this group even when the built-in matchparen is disabled.
+      vim.api.nvim_create_augroup("matchparen", { clear = false })
       vim.g.matchup_matchparen_offscreen = { method = "status_manual" }
+      vim.g.matchup_matchparen_deferred = 1
+      vim.g.matchup_matchparen_deferred_show_delay = 50
+      vim.g.matchup_matchparen_deferred_hide_delay = 300
+      vim.g.matchup_matchparen_timeout = 100
+      vim.g.matchup_matchparen_insert_timeout = 30
       vim.g.matchup_matchpref = {
         html = { tagnameonly = 1 },
         typescriptreact = { tagnameonly = 1 },
       }
+    end,
+    dependencies = { "nvim-treesitter" },
+    cond = not vim.g.vscode,
+    config = function()
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype ~= "" then
+          vim.api.nvim_exec_autocmds("FileType", { group = "matchup_filetype", buffer = buf, modeline = false })
+        end
+      end
     end,
   },
   {
@@ -248,19 +264,11 @@ return {
   },
   {
     "NvChad/nvim-colorizer.lua",
-    config = function()
-      require("colorizer").setup({
-        filetypes = {
-          "css",
-          "scss",
-          "typescript",
-          "typescriptreact",
-          "javascript",
-          "javascriptreact",
-        },
-      })
+    cmd = { "ColorizerAttachToBuffer", "ColorizerDetachFromBuffer", "ColorizerReloadAllBuffers", "ColorizerToggle" },
+    ft = { "css", "scss", "typescript", "typescriptreact", "javascript", "javascriptreact" },
+    config = function(plugin)
+      require("colorizer").setup({ filetypes = plugin.ft })
     end,
-    event = "BufReadPost",
   },
   {
     "folke/zen-mode.nvim",
@@ -269,9 +277,15 @@ return {
   {
     "nmac427/guess-indent.nvim",
     config = function()
-      require("guess-indent").setup({})
+      local indent = require("guess-indent")
+      indent.setup({})
+      for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == "" then
+          indent.set_from_buffer(buf, true, true)
+        end
+      end
     end,
-    event = "BufReadPre",
+    event = "VeryLazy",
     cond = not vim.g.vscode,
   },
   {

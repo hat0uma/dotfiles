@@ -18,6 +18,9 @@ local prefer_node_modules = { prefer_local = "node_modules/.bin" }
 
 return {
   "nvimtools/none-ls.nvim",
+  cmd = { "NullLsInfo", "NullLsLog" },
+  cond = not vim.g.vscode,
+  ft = { "go", "javascript", "python", "typescript", "c", "cpp", "lua" },
   config = function()
     local nls = require("null-ls")
     local sources = {

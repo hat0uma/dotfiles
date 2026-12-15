@@ -90,7 +90,13 @@ function M.global_map()
       end,
     },
     { { "n", "v" }, "<leader>a", vim.lsp.buf.code_action },
-    { "n", "<leader>w", require("plugins.conform").save_handle },
+    {
+      "n",
+      "<leader>w",
+      function()
+        require("plugins.conform").save_handle()
+      end,
+    },
     { "n", "<leader>W", vim.cmd.write },
   }
 

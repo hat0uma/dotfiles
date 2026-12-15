@@ -1,5 +1,13 @@
 local M = {
   "stevearc/conform.nvim",
+  cmd = {
+    "Format",
+    "FormatOnSaveMode",
+    "FormatOnSaveToggle",
+    "FormatOnSaveDisable",
+    "FormatOnSaveEnable",
+    "ConformInfo",
+  },
 }
 
 local format_disable_clients = {
