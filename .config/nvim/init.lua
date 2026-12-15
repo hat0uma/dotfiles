@@ -1,3 +1,18 @@
+if vim.loader then vim.loader.enable() end
+
+-- Pre-disable built-in runtime plugins before inits 3 (matching lua/config/lazy.lua)
+vim.g.loaded_matchit = 1
+vim.g.loaded_matchparen = 1
+vim.g.loaded_netrw = 1
+vim.g.loaded_netrwPlugin = 1
+vim.g.loaded_osc52 = 1
+vim.g.loaded_remote_plugins = 1
+vim.g.loaded_2html_plugin = 1
+vim.g.loaded_tutor_mode_plugin = 1
+
+-- Disable built-in ftplugin mappings early before any filetype loads.
+vim.g.no_plugin_maps = true
+
 vim.o.splitright = true
 vim.o.splitbelow = true
 vim.o.termguicolors = true
@@ -170,12 +185,90 @@ end, {})
 _G.rc = require("rc")
 
 rc.treesitter.setup()
+rc.colorscheme_cache.setup_commands()
 
+local cache_applied = not vim.g.vscode and rc.colorscheme_cache.apply() or false
 if not vim.g.vscode then
   rc.statusline.setup()
 end
 
-require("config.lazy")
+local function should_load_lazy_sync(applied)
+  if vim.env.VIM_SYNC_LAZY == "1" then
+    return true
+  end
+  if vim.g.vscode then
+    return true
+  end
+  if vim.tbl_contains(vim.v.argv, "--headless") then
+    return true
+  end
+  if not applied then
+    return true
+  end
+
+  local flags_with_arg = {
+    ["--cmd"] = true,
+    ["--listen"] = true,
+    ["--server"] = true,
+    ["--startuptime"] = true,
+    ["--remote-send"] = true,
+    ["--remote-expr"] = true,
+    ["-u"] = true,
+    ["-i"] = true,
+    ["-s"] = true,
+    ["-w"] = true,
+    ["-W"] = true,
+    ["-t"] = true,
+    ["-q"] = true,
+  }
+
+  local end_of_opts = false
+  local i = 2
+  local argc = #vim.v.argv
+  while i <= argc do
+    local arg = vim.v.argv[i]
+    if not end_of_opts then
+      if arg == "--" then
+        end_of_opts = true
+      elseif arg == "-c" or arg == "-S" or arg == "-l" or vim.startswith(arg, "+") or arg:match("^%-[cSl]") then
+        return true
+      elseif flags_with_arg[arg] then
+        i = i + 1
+      elseif vim.startswith(arg, "-") then
+        -- Non-value CLI flag (e.g. --embed, -n, -R)
+      elseif vim.fn.isdirectory(arg) == 1 then
+        return true
+      end
+    else
+      if vim.fn.isdirectory(arg) == 1 then
+        return true
+      end
+    end
+    i = i + 1
+  end
+
+  return false
+end
+
+local lazy_loaded = false
+local function load_lazy()
+  if lazy_loaded then
+    return
+  end
+  lazy_loaded = true
+  require("config.lazy")
+end
+
+if should_load_lazy_sync(cache_applied) then
+  load_lazy()
+else
+  vim.api.nvim_create_autocmd("UIEnter", {
+    once = true,
+    callback = function()
+      vim.schedule(load_lazy)
+    end,
+  })
+end
 
 rc.terminal.setup()
 rc.winbar.setup()

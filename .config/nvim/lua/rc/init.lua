@@ -51,6 +51,7 @@ local modules = {
   winbar = "rc.winbar",
   ambiwidth = "rc.ambiwidth",
   treesitter = "rc.treesitter",
+  colorscheme_cache = "rc.colorscheme_cache",
   statusline = "rc.statusline",
 }
 
