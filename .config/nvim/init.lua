@@ -1,4 +1,6 @@
-if vim.loader then vim.loader.enable() end
+if vim.loader then
+  vim.loader.enable()
+end
 
 -- Pre-disable built-in runtime plugins before inits 3 (matching lua/config/lazy.lua)
 vim.g.loaded_matchit = 1
