@@ -276,6 +276,7 @@ rc.scratch.setup()
 rc.editor.setup()
 rc.ambiwidth.setup()
 rc.curcenter.setup()
+rc.operator_textobj.setup()
 -- rc.git.autofetch.enable()
 -- rc.projectrc.setup()
 

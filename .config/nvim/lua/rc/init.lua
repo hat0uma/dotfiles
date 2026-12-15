@@ -53,6 +53,7 @@ local modules = {
   treesitter = "rc.treesitter",
   colorscheme_cache = "rc.colorscheme_cache",
   statusline = "rc.statusline",
+  operator_textobj = "rc.operator_textobj",
 }
 
 return setmetatable({
