@@ -685,21 +685,26 @@ local double = {
 
 function M.setup()
   local ignore = {}
-  local listchars = vim.tbl_values(vim.opt.listchars:get())
-  local fillchars = vim.tbl_values(vim.opt.fillchars:get())
-  vim.list_extend(ignore, listchars)
-  vim.list_extend(ignore, fillchars)
+  for _, chars in ipairs({ vim.opt.listchars:get(), vim.opt.fillchars:get() }) do
+    for _, char in pairs(chars) do
+      ignore[char] = true
+    end
+  end
 
   local cellwidths = {}
-  for _, point in pairs(double) do
+  for _, point in ipairs(double) do
     for c = point.low, point.high do
-      if not vim.list_contains(ignore, vim.fn.nr2char(c)) then
-        -- print(c, vim.fn.nr2char(c))
-        table.insert(cellwidths, { c, c, 2 })
+      if not ignore[vim.fn.nr2char(c)] then
+        local last = cellwidths[#cellwidths]
+        if last and last[2] + 1 == c then
+          last[2] = c
+        else
+          table.insert(cellwidths, { c, c, 2 })
+        end
       end
     end
-    vim.fn.setcellwidths(cellwidths)
   end
+  vim.fn.setcellwidths(cellwidths)
 end
 
 function M.show()
