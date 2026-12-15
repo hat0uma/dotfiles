@@ -37,20 +37,32 @@ local function get_visual_selection()
   return region_to_text(r)
 end
 
-return {
-  toys = require("rc.toys.init"),
-  git = require("rc.git"),
-  img = require("rc.img"),
-  path = require("rc.path"),
-  projectrc = require("rc.projectrc"),
-  editor = require("rc.editor"),
-  scratch = require("rc.scratch"),
-  sys = require("rc.sys"),
-  curcenter = require("rc.curcenter"),
-  terminal = require("rc.terminal"),
-  winbar = require("rc.winbar"),
-  ambiwidth = require("rc.ambiwidth"),
+local modules = {
+  toys = "rc.toys.init",
+  git = "rc.git",
+  img = "rc.img",
+  path = "rc.path",
+  projectrc = "rc.projectrc",
+  editor = "rc.editor",
+  scratch = "rc.scratch",
+  sys = "rc.sys",
+  curcenter = "rc.curcenter",
+  terminal = "rc.terminal",
+  winbar = "rc.winbar",
+  ambiwidth = "rc.ambiwidth",
+}
+
+return setmetatable({
   screen_to_string = screen_to_string,
   region_to_text = region_to_text,
   get_visual_selection = get_visual_selection,
-}
+}, {
+  __index = function(self, key)
+    local module = modules[key]
+    if module then
+      local value = require(module)
+      rawset(self, key, value)
+      return value
+    end
+  end,
+})
