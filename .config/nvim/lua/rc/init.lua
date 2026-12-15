@@ -50,6 +50,7 @@ local modules = {
   terminal = "rc.terminal",
   winbar = "rc.winbar",
   ambiwidth = "rc.ambiwidth",
+  treesitter = "rc.treesitter",
   statusline = "rc.statusline",
 }
 

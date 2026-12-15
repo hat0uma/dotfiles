@@ -2,38 +2,12 @@ local M = {
   {
     "nvim-treesitter/nvim-treesitter",
     branch = "main",
-    lazy = false,
+    event = "VeryLazy",
+    cmd = { "TSUpdate", "TSBuild", "TSInstall", "TSInstallFromGrammar", "TSUninstall", "TSLog" },
     config = function()
-      require("plugins.treesitter.parser").setup()
+      local parser = require("plugins.treesitter.parser")
+      parser.setup()
       require("nvim-treesitter").setup({})
-      vim.api.nvim_create_autocmd("FileType", {
-        pattern = "*",
-        callback = function(ev)
-          local ft = ev.match
-          local buf = ev.buf
-          local lang = vim.treesitter.language.get_lang(ft)
-          if not lang then
-            return
-          end
-
-          local parsers = require("nvim-treesitter.parsers")
-          if not parsers[lang] then
-            return
-          end
-
-          if vim.list_contains(require("plugins.treesitter.parser").ignored_parsers, lang) then
-            return
-          end
-
-          local ok, reason = pcall(vim.treesitter.start, buf, lang)
-          if not ok then
-            vim.notify(string.format("Failed to attach treesitter parser lang %s: %s", lang, reason))
-            return
-          end
-        end,
-
-        group = vim.api.nvim_create_augroup("rc.treesitter", {}),
-      })
     end,
   },
   require("plugins.treesitter.parser").local_parser_packages(),

@@ -169,6 +169,8 @@ end, {})
 
 _G.rc = require("rc")
 
+rc.treesitter.setup()
+
 if not vim.g.vscode then
   rc.statusline.setup()
 end

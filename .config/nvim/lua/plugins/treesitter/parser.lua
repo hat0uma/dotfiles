@@ -51,13 +51,9 @@ end
 --- @field langs string[]
 
 ---@param lang string
----@return rc.plugins.treesitter.ParserPackage?
-local function parser_to_lazy_package(lang)
-  local parser = require("nvim-treesitter.parsers")[lang]
-  if not parser then
-    return nil
-  end
-
+---@param parser table
+---@return rc.plugins.treesitter.ParserPackage
+local function parser_to_lazy_package(lang, parser)
   local rev = parser.install_info.revision
   local rev_is_commit_hash = #rev == 40
 
@@ -66,7 +62,7 @@ local function parser_to_lazy_package(lang)
     parser.install_info.url,
     lazy = true,
     commit = rev_is_commit_hash and rev or nil,
-    tag = rev_is_commit_hash and nil or rev,
+    tag = not rev_is_commit_hash and rev or nil,
     submodules = false,
     langs = langs,
     build = function(plugin)
@@ -82,16 +78,21 @@ end
 
 ---@return LazyPluginSpec[]
 function M.local_parser_packages()
-  if not (pcall(require, "nvim-treesitter")) then
+  -- Read just the installed revision manifest. Requiring the plugin here would
+  -- make lazy.nvim source its runtime files during spec discovery.
+  local root = require("lazy.core.config").options.root
+  local manifest = loadfile(vim.fs.joinpath(root, "nvim-treesitter", "lua", "nvim-treesitter", "parsers.lua"))
+  if not manifest then
     return {}
   end
 
+  local available = manifest()
   local parser_packages = {} ---@type table<string, rc.plugins.treesitter.ParserPackage>
   for _, lang in pairs(parsers) do
-    local parser = require("nvim-treesitter.parsers")[lang]
+    local parser = available[lang]
     if parser then
       if not parser_packages[parser.install_info.url] then
-        parser_packages[parser.install_info.url] = parser_to_lazy_package(lang)
+        parser_packages[parser.install_info.url] = parser_to_lazy_package(lang, parser)
       else
         table.insert(parser_packages[parser.install_info.url].langs, lang)
       end
