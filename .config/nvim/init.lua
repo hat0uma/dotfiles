@@ -189,52 +189,12 @@ _G.rc = require("rc")
 rc.treesitter.setup()
 rc.colorscheme_cache.setup_commands()
 
-local cache_applied = not vim.g.vscode and rc.colorscheme_cache.apply() or false
 if not vim.g.vscode then
+  rc.colorscheme_cache.apply()
   rc.statusline.setup()
 end
 
-local function should_load_lazy_sync(applied)
-  if vim.env.VIM_SYNC_LAZY == "1" or vim.g.vscode or not applied then
-    return true
-  end
-  for _, arg in ipairs(vim.v.argv) do
-    if arg == "--" then
-      break
-    end
-    -- No UI to wait for, or startup commands that may use plugin commands.
-    if arg == "--headless" or arg == "-c" or arg == "-S" or arg == "-l" or vim.startswith(arg, "+") then
-      return true
-    end
-  end
-  -- A directory argument: the file explorer takes over its buffer at startup.
-  for _, file in ipairs(vim.fn.argv()) do
-    if vim.fn.isdirectory(file) == 1 then
-      return true
-    end
-  end
-  return false
-end
-
-local lazy_loaded = false
-local function load_lazy()
-  if lazy_loaded then
-    return
-  end
-  lazy_loaded = true
-  require("config.lazy")
-end
-
-if should_load_lazy_sync(cache_applied) then
-  load_lazy()
-else
-  vim.api.nvim_create_autocmd("UIEnter", {
-    once = true,
-    callback = function()
-      vim.schedule(load_lazy)
-    end,
-  })
-end
+require("config.lazy")
 
 rc.terminal.setup()
 rc.winbar.setup()
