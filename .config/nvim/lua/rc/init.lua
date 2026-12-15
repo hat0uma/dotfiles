@@ -50,6 +50,7 @@ local modules = {
   terminal = "rc.terminal",
   winbar = "rc.winbar",
   ambiwidth = "rc.ambiwidth",
+  statusline = "rc.statusline",
 }
 
 return setmetatable({

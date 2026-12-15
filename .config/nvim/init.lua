@@ -169,6 +169,10 @@ end, {})
 
 _G.rc = require("rc")
 
+if not vim.g.vscode then
+  rc.statusline.setup()
+end
+
 require("config.lazy")
 
 rc.terminal.setup()
