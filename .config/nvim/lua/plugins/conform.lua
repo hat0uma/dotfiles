@@ -5,6 +5,7 @@ local M = {
 local format_disable_clients = {
   "tsserver",
   "lua_ls",
+  "emmylua_ls",
 }
 
 vim.g.format_on_save_enabled = true
