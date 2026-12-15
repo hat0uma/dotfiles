@@ -130,18 +130,12 @@ return {
       },
     })
 
-    -- Deferred lazy.nvim loads snacks after BufReadPost already fired for initial buffers.
-    vim.api.nvim_create_autocmd("User", {
-      pattern = "VeryLazy",
+    -- Snacks enables indent on BufReadPost, which new files skip.
+    vim.api.nvim_create_autocmd("BufNewFile", {
       once = true,
       callback = function()
         if not Snacks.indent.enabled then
-          for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-            if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].buftype == "" and vim.api.nvim_buf_get_name(buf) ~= "" then
-              Snacks.indent.enable()
-              break
-            end
-          end
+          Snacks.indent.enable()
         end
       end,
     })

@@ -213,12 +213,14 @@ return {
               enable_for(ev.match)
             end,
           })
-          -- Buffers whose FileType fired before lazy.nvim was set up.
-          for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-            if vim.api.nvim_buf_is_loaded(buf) then
-              enable_for(vim.bo[buf].filetype)
+          -- Resolve initial servers outside the synchronous VeryLazy handlers.
+          vim.schedule(function()
+            for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+              if vim.api.nvim_buf_is_loaded(buf) then
+                enable_for(vim.bo[buf].filetype)
+              end
             end
-          end
+          end)
         end,
       })
     end,

@@ -1,3 +1,25 @@
+local function prefer_native_git()
+  if not rc.sys.is_windows then
+    return
+  end
+  local git_path = vim.fn.resolve(vim.fn.exepath("git"))
+  if git_path == "" then
+    return
+  end
+
+  -- Use directly the git.exe under <msystem>/bin to skip the cmd/git.exe wrapper.
+  -- Newer Git for Windows ships ucrt64 instead of mingw64.
+  local cmd_dir = vim.fs.dirname(git_path) -- e.g., C:/Program Files/Git/cmd
+  local git_root = vim.fs.dirname(cmd_dir)
+  for _, msystem in ipairs({ "ucrt64", "mingw64", "clangarm64" }) do
+    local bin = vim.fs.joinpath(git_root, msystem, "bin")
+    if vim.uv.fs_stat(vim.fs.joinpath(bin, "git.exe")) then
+      vim.env.PATH = bin .. ";" .. vim.env.PATH
+      break
+    end
+  end
+end
+
 return {
   {
     "linrongbin16/gitlinker.nvim",
@@ -20,30 +42,6 @@ return {
   {
     "hat0uma/neogit",
     init = function()
-      if rc.sys.is_windows then
-        vim.api.nvim_create_autocmd("User", {
-          pattern = "VeryLazy",
-          once = true,
-          callback = function()
-            local git_path = vim.fn.resolve(vim.fn.exepath("git"))
-            if git_path == "" then
-              return
-            end
-
-            -- Use directly the git.exe under <msystem>/bin to skip the cmd/git.exe wrapper.
-            -- Newer Git for Windows ships ucrt64 instead of mingw64.
-            local cmd_dir = vim.fs.dirname(git_path) -- e.g., C:/Program Files/Git/cmd
-            local git_root = vim.fs.dirname(cmd_dir)
-            for _, msystem in ipairs({ "ucrt64", "mingw64", "clangarm64" }) do
-              local bin = vim.fs.joinpath(git_root, msystem, "bin")
-              if vim.uv.fs_stat(vim.fs.joinpath(bin, "git.exe")) then
-                vim.env.PATH = bin .. ";" .. vim.env.PATH
-                break
-              end
-            end
-          end,
-        })
-      end
       local opts = { silent = true, noremap = true }
       vim.keymap.set("n", "<C-g>", ":<C-u>Neogit<CR>", opts)
       -- vim.keymap.set("n", ",c", ":<C-u>Neogit commit<CR>", opts)
@@ -129,7 +127,18 @@ return {
   {
     "lewis6991/gitsigns.nvim",
     dependencies = { "nvim-lua/plenary.nvim" },
-    event = "VeryLazy",
+    cmd = "Gitsigns",
+    init = function()
+      vim.api.nvim_create_autocmd("User", {
+        pattern = "VeryLazy",
+        once = true,
+        callback = vim.schedule_wrap(function()
+          -- Gitsigns attaches to buffers that are already open.
+          prefer_native_git()
+          require("lazy").load({ plugins = { "gitsigns.nvim" } })
+        end),
+      })
+    end,
     config = function()
       require("gitsigns").setup({
         trouble = false,
