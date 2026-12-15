@@ -558,28 +558,7 @@ function M._surround_replace(wise)
   end
 end
 
-local function surround_maps()
-  local function op(name, motion)
-    return function()
-      surround.from_keymap = true
-      vim.go.operatorfunc = "v:lua.require'rc.operator_textobj'." .. name
-      return "g@" .. (motion or "")
-    end
-  end
-  local function map(mode, lhs, rhs, desc, remap)
-    vim.keymap.set(mode, lhs, rhs, { expr = true, silent = true, remap = remap, desc = desc })
-  end
-  map({ "n", "x" }, "sa", op("_surround_append"), "Surround: add a block")
-  map("n", "sasa", op("_surround_append", "_"), "Surround: add a block around the line")
-  map({ "n", "x" }, "sd", op("_surround_delete"), "Surround: delete the block of a text object")
-  map({ "n", "x" }, "sr", op("_surround_replace"), "Surround: replace the block of a text object")
-  -- With the multiblock text object: the nearest block around the cursor.
-  map("n", "sdd", op("_surround_delete", "ab"), "Surround: delete the nearest block", true)
-  map("n", "srr", op("_surround_replace", "ab"), "Surround: replace the nearest block", true)
-end
-
 function M.setup()
-  surround_maps()
   vim.keymap.set({ "n", "x" }, "_", function()
     replace_register = vim.v.register
     vim.go.operatorfunc = "v:lua.require'rc.operator_textobj'._replace"
@@ -593,6 +572,21 @@ function M.setup()
   vim.keymap.set({ "o", "x" }, "ab", function()
     select_multiblock(false)
   end, { silent = true, desc = "Around multiblock" })
+
+  local function surround_op(name, motion)
+    return function()
+      surround.from_keymap = true
+      vim.go.operatorfunc = "v:lua.require'rc.operator_textobj'." .. name
+      return "g@" .. (motion or "")
+    end
+  end
+  vim.keymap.set({ "n", "x" }, "sa", surround_op("_surround_append"), { expr = true, desc = "Surround: add" })
+  vim.keymap.set("n", "sasa", surround_op("_surround_append", "_"), { expr = true, desc = "Surround: add around the line" })
+  vim.keymap.set({ "n", "x" }, "sd", surround_op("_surround_delete"), { expr = true, desc = "Surround: delete" })
+  vim.keymap.set({ "n", "x" }, "sr", surround_op("_surround_replace"), { expr = true, desc = "Surround: replace" })
+  -- With the multiblock text object (remapped `ab`): the nearest block.
+  vim.keymap.set("n", "sdd", surround_op("_surround_delete", "ab"), { expr = true, remap = true, desc = "Surround: delete the nearest" })
+  vim.keymap.set("n", "srr", surround_op("_surround_replace", "ab"), { expr = true, remap = true, desc = "Surround: replace the nearest" })
 end
 
 return M
