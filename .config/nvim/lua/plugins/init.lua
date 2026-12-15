@@ -8,17 +8,6 @@ return {
     cmd = "StartupTime",
   },
   {
-    "shellRaining/hlchunk.nvim",
-    event = { "BufReadPre", "BufNewFile" },
-    config = function()
-      require("hlchunk").setup({
-        chunk = {
-          enable = true,
-        },
-      })
-    end,
-  },
-  {
     "hat0uma/ghidra.nvim",
     config = function()
       require("ghidra").setup()

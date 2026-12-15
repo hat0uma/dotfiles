@@ -141,11 +141,6 @@ local M = {
     },
   },
   {
-    "nvim-treesitter/playground",
-    dependencies = { "nvim-treesitter" },
-    cmd = { "TSPlaygroundToggle" },
-  },
-  {
     "Badhi/nvim-treesitter-cpp-tools",
     dependencies = { "nvim-treesitter" },
     config = function()

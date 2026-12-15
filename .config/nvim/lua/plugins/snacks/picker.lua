@@ -374,7 +374,8 @@ return {
 
       -- preview = "main",
     },
-    ui_select = true,
+    -- vim.ui.select and picker keymaps load the picker on first use.
+    enabled = false,
     on_show = function(picker)
       vim.cmd.stopinsert()
       -- picker:toggle("preview", { enable = false })
