@@ -74,7 +74,9 @@ return {
     config = function()
       require("typescript-tools").setup({
         config = {
-          root_dir = require("lspconfig").util.root_pattern({ "tsconfig.json", "package.json" }),
+          root_dir = function(bufnr, on_dir)
+            on_dir(vim.fs.root(bufnr, { "tsconfig.json", "package.json" }))
+          end,
         },
       })
     end,
@@ -221,7 +223,6 @@ return {
       })
     end,
     config = function()
-      require("lspconfig")
       require("plugins.lsp.handlers").setup()
 
       local capabilities = require("plugins.completion").get_lsp_capabilities()

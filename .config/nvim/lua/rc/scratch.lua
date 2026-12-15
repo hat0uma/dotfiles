@@ -80,13 +80,6 @@ function M.open(lang)
   --   buffer = buf,
   -- })
 
-  -- launch language servers
-  local matches = require("lspconfig.util").get_config_by_ft(vim.bo.filetype)
-  ---@diagnostic disable-next-line: no-unknown
-  for _, config in ipairs(matches) do
-    config.launch(buf)
-  end
-
   -- set run keymap
   vim.keymap.set("n", "<leader><CR>", function()
     M.run()
