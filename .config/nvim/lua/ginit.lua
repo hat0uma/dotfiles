@@ -24,7 +24,10 @@ if vim.g.vima then
     if not ok or not vima.is_attached() then
       return system_open(path, opts)
     end
-    local id, err = vima.browser.open({ url = path })
+
+    vim.cmd.vsplit()
+    local winid = vim.api.nvim_get_current_win()
+    local id, err = vima.browser.open({ url = path, mode = "pane", winid = winid })
     if not id then
       return nil, err
     end
@@ -36,8 +39,76 @@ if vim.g.vima then
       is_closing = function()
         return true
       end,
-    }, nil
+    },
+      nil
   end
+
+  vim.api.nvim_create_autocmd("FileType", {
+    pattern = "vima-browser",
+    callback = function(ev)
+      local browser = require("vima.browser")
+      local function bid()
+        return browser.get_by_buf(ev.buf)
+      end
+      local function map(lhs, fn, desc)
+        vim.keymap.set("n", lhs, function()
+          local id = bid()
+          if id then
+            fn(id)
+          end
+        end, { buffer = ev.buf, silent = true, desc = desc })
+      end
+
+      -- フォーカス（戻る時は Ctrl+\）
+      map("i", browser.focus, "Focus browser")
+      map("<CR>", browser.focus, "Focus browser")
+
+      -- スクロール（非フォーカス時のまま閲覧）
+      map("j", function(id)
+        browser.scroll(id, { dy = 2 })
+      end, "Scroll down")
+      map("k", function(id)
+        browser.scroll(id, { dy = -2 })
+      end, "Scroll up")
+      map("d", function(id)
+        browser.scroll(id, { dy = 8 })
+      end, "Scroll half page down")
+      map("u", function(id)
+        browser.scroll(id, { dy = -8 })
+      end, "Scroll half page up")
+
+      -- 履歴・リロード・URL 操作
+      map("h", browser.go_back, "Browser back")
+      map("l", browser.go_forward, "Browser forward")
+      map("r", browser.reload, "Reload page")
+      map("o", function(id)
+        local info = browser.get(id)
+        vim.ui.input({ prompt = "URL: ", default = info and info.url or "https://" }, function(url)
+          if url and url ~= "" then
+            browser.navigate(id, url)
+          end
+        end)
+      end, "Open URL")
+      map("yy", function(id)
+        local info = browser.get(id)
+        if info and info.url ~= "" then
+          vim.fn.setreg("+", info.url)
+          vim.fn.setreg('"', info.url)
+          vim.notify("Yanked: " .. info.url)
+        end
+      end, "Yank URL")
+
+      -- ズーム・別ウィンドウ化
+      map("C-;", function(id)
+        browser.zoom(id, 0.1)
+      end, "Zoom in")
+      map("C-+", function(id)
+        browser.zoom(id, -0.1)
+      end, "Zoom out")
+      map("0", browser.reset_zoom, "Reset zoom")
+      map("W", browser.detach, "Detach browser to OS window")
+    end,
+  })
 end
 
 if vim.g.neovide then
