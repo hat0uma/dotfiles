@@ -76,6 +76,12 @@ if vim.g.vima then
       map("u", function(id)
         browser.scroll(id, { dy = -8 })
       end, "Scroll half page up")
+      map("gg", function(id)
+        browser.scroll(id, { to = "top" })
+      end, "Scroll to top")
+      map("G", function(id)
+        browser.scroll(id, { to = "bottom" })
+      end, "Scroll to bottom")
 
       -- 履歴・リロード・URL 操作
       map("h", browser.go_back, "Browser back")
