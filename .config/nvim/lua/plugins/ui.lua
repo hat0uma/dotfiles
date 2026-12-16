@@ -1,9 +1,11 @@
 return {
   {
-    "folke/noice.nvim",
+    "hat0uma/noice.nvim",
+    branch = "vima",
     cond = not vim.g.vscode,
     config = function()
       require("noice").setup({
+        popupmenu = { enabled = not vim.g.vima },
         lsp = {
           progress = { enabled = true },
           override = {

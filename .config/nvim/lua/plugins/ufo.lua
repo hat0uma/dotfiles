@@ -1,5 +1,5 @@
 return {
-  "kevinhwang91/nvim-ufo",
+  "hat0uma/nvim-ufo",
   event = "VeryLazy",
   init = function()
     vim.keymap.set("n", "zR", function()
