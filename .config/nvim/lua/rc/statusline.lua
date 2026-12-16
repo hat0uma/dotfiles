@@ -16,6 +16,15 @@ local OVERSEER_ICONS = {
   SUCCESS = "󰄴 ",
   RUNNING = "󰑮 ",
 }
+local BROWSER_ICON = "󰖟 "
+local BROWSER_LABEL_MAX = 60
+local VIMA_BROWSER_EVENTS = {
+  "VimaBrowserFocusChanged",
+  "VimaBrowserTitleChanged",
+  "VimaBrowserUrlChanged",
+  "VimaBrowserHistoryChanged",
+  "VimaBrowserClosed",
+}
 local SPINNER_FRAMES = {
   "⠋",
   "⠙",
@@ -91,6 +100,8 @@ local mode_defs = {
   ["!"] = { key = "red", alias = "SHELL", hl = "RcStlModeShell" },
   t = { key = "red", alias = "TERMINAL", hl = "RcStlModeTerm" },
 }
+-- Vima: a browser pane owns keyboard focus (not a Neovim mode, so kept out of mode_defs).
+local browser_mode = { key = "cyan", alias = "BROWSER", hl = "RcStlModeBrowser" }
 
 local active_palette = default_palette
 local overseer_hls_ready = false
@@ -179,6 +190,11 @@ local function refresh_highlights(palette)
       })
     end
   end
+  set_hl(0, browser_mode.hl, {
+    fg = palette.vimode_fg or palette.bg,
+    bg = mode_bg(palette, browser_mode.key),
+    bold = true,
+  })
 end
 
 local function ensure_overseer_hls()
@@ -317,6 +333,71 @@ local function overseer_section()
   return " " .. table.concat(pieces, " ") .. " "
 end
 
+-- Vima browser panes. Never require() vima: only peek at the module once Vima loaded it.
+local function vima_browser()
+  if not vim.g.vima then
+    return nil
+  end
+  local mod = package.loaded["vima.browser"]
+  return type(mod) == "table" and mod or nil
+end
+
+local function browser_call(mod, fn, ...)
+  local f = mod and mod[fn]
+  if type(f) ~= "function" then
+    return nil
+  end
+  local ok, res = pcall(f, ...)
+  return ok and res or nil
+end
+
+-- True while a Vima browser (not Neovim) has keyboard focus.
+local function browser_has_focus(buf)
+  local mod = vima_browser()
+  if mod and type(mod.focused) == "function" then
+    return browser_call(mod, "focused") ~= nil
+  end
+  return vim.b[buf].vima_browser_focused == true
+end
+
+local function nonempty(s)
+  return type(s) == "string" and s ~= "" and s or nil
+end
+
+-- { label, state } for a Vima browser proxy buffer, nil for ordinary buffers.
+local function browser_status(buf)
+  if not vim.g.vima then
+    return nil
+  end
+  local bid = vim.b[buf].vima_browser_id
+  if bid == nil then
+    return nil
+  end
+  local info = browser_call(vima_browser(), "get", bid)
+  info = type(info) == "table" and info or {}
+
+  local label = nonempty(info.title) or nonempty(info.url) or ("vima://browser/" .. tostring(bid))
+  label = label:gsub("[%c]", " ")
+  if vim.fn.strchars(label) > BROWSER_LABEL_MAX then
+    label = vim.fn.strcharpart(label, 0, BROWSER_LABEL_MAX - 1) .. "…"
+  end
+
+  local focused = info.focused
+  if focused == nil then
+    focused = vim.b[buf].vima_browser_focused == true
+  end
+  local state = focused and "WEB" or "VIM"
+  local zoom = tonumber(info.zoom)
+  if zoom then
+    -- Accept both a factor (1.25) and a percentage (125).
+    local pct = math.floor((zoom <= 10 and zoom * 100 or zoom) + 0.5)
+    if pct ~= 100 then
+      state = pct .. "%% " .. state
+    end
+  end
+  return { label = BROWSER_ICON .. escape_stl(label), state = state }
+end
+
 local function resolve_mode(mode_code)
   return mode_defs[mode_code] or mode_defs[mode_code:sub(1, 1)] or mode_defs.n
 end
@@ -326,13 +407,22 @@ function M.render()
   local cur_win = api.nvim_get_current_win()
   if stl_win ~= 0 and stl_win ~= cur_win then
     local buf = api.nvim_win_get_buf(stl_win)
+    local web = browser_status(buf)
+    if web then
+      return "%#RcStlMain# " .. web.label .. " %=" .. web.state .. " "
+    end
     local name = name_cache[buf] or compute_buf_name(buf)
     return "%#RcStlMain# " .. name .. " %=" .. location(stl_win) .. " "
   end
 
   local buf = api.nvim_win_get_buf(cur_win)
-  local mode_code = api.nvim_get_mode().mode
-  local mode = resolve_mode(mode_code)
+  local mode
+  if vim.g.vima and browser_has_focus(buf) then
+    mode = browser_mode
+  else
+    mode = resolve_mode(api.nvim_get_mode().mode)
+  end
+  local web = browser_status(buf)
 
   local out = {
     "%",
@@ -348,9 +438,13 @@ function M.render()
     out[#out + 1] = "%#RcStlBranch# " .. GIT_ICON .. " " .. escape_stl(head) .. " "
   end
 
-  local name = name_cache[buf] or compute_buf_name(buf)
-  local modified = (vim.bo[buf].modifiable and vim.bo[buf].modified) and "*" or ""
-  out[#out + 1] = "%#RcStlMain# " .. name .. modified .. " "
+  if web then
+    out[#out + 1] = "%#RcStlMain# " .. web.label .. " "
+  else
+    local name = name_cache[buf] or compute_buf_name(buf)
+    local modified = (vim.bo[buf].modifiable and vim.bo[buf].modified) and "*" or ""
+    out[#out + 1] = "%#RcStlMain# " .. name .. modified .. " "
+  end
 
   if vim.o.cmdheight == 0 then
     local reg = vim.fn.reg_recording()
@@ -379,7 +473,7 @@ function M.render()
     out[#out + 1] = diag_part
   end
 
-  out[#out + 1] = "%#RcStlLoc# " .. location(cur_win) .. " "
+  out[#out + 1] = "%#RcStlLoc# " .. (web and web.state or location(cur_win)) .. " "
   return table.concat(out)
 end
 
@@ -453,6 +547,16 @@ function M.setup()
       end
     end,
   })
+
+  if vim.g.vima then
+    api.nvim_create_autocmd("User", {
+      group = group,
+      pattern = VIMA_BROWSER_EVENTS,
+      callback = function()
+        vim.schedule(redraw_status)
+      end,
+    })
+  end
 
   api.nvim_create_autocmd("ColorScheme", {
     group = group,
