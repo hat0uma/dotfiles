@@ -18,6 +18,10 @@ require("lazy").setup("plugins", {
       enabled = true,
     },
     rtp = {
+      -- Preserve the SDK added by Vima before lazy resets runtimepath.
+      paths = vim.g.vima and vim.tbl_filter(function(path)
+        return path:match("runtime%-lua$") ~= nil
+      end, vim.opt.rtp:get()) or {},
       disabled_plugins = {
         -- "gzip",
         "matchit",

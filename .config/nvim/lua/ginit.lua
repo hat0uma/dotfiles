@@ -14,6 +14,32 @@ vim.o.guifontwide = vim.o.guifont
 -- enable mouse
 vim.o.mouse = "a"
 
+if vim.g.vima then
+  local system_open = vim.ui.open
+  vim.ui.open = function(path, opts)
+    if (opts and opts.cmd) or type(path) ~= "string" or not path:match("^[Hh][Tt][Tt][Pp][Ss]?://") then
+      return system_open(path, opts)
+    end
+    local ok, vima = pcall(require, "vima")
+    if not ok or not vima.is_attached() then
+      return system_open(path, opts)
+    end
+    local id, err = vima.browser.open({ url = path })
+    if not id then
+      return nil, err
+    end
+    -- gx and LSP showDocument wait for the launcher, not the browser window.
+    return {
+      wait = function()
+        return { code = 0, signal = 0 }
+      end,
+      is_closing = function()
+        return true
+      end,
+    }, nil
+  end
+end
+
 if vim.g.neovide then
   local group = vim.api.nvim_create_augroup("neovide-setup", {})
 
