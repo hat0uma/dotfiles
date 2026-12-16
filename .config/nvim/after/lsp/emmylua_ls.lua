@@ -14,19 +14,19 @@ return {
     end
   end,
   settings = {
-    emmylua = {
-      -- Tell the server which Lua you're using (usually LuaJIT, for Neovim).
+    -- Disable nvim-lspconfig's default `emmylua` table so emmylua_ls reads `Lua`,
+    -- which lazydev.nvim populates dynamically (VIMRUNTIME, plugins, vima, etc.).
+    emmylua = vim.NIL,
+    Lua = {
+      codeLens = { enable = true },
+      hint = { enable = true },
       runtime = { version = "LuaJIT" },
       diagnostics = { globals = { "vim" } },
-      -- Make the server aware of Neovim runtime files.
       workspace = {
         library = {
-          vim.env.VIMRUNTIME,
           -- For LSP Settings Type Annotations: https://github.com/neovim/nvim-lspconfig#lsp-settings-type-annotations
           vim.api.nvim_get_runtime_file("lua/lspconfig", false)[1],
         },
-        -- Or pull in all of 'runtimepath'. May be slower!
-        -- library = vim.api.nvim_get_runtime_file('', true),
       },
     },
   },
