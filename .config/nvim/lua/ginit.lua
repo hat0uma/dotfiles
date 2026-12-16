@@ -83,6 +83,31 @@ if vim.g.vima then
         browser.scroll(id, { to = "bottom" })
       end, "Scroll to bottom")
 
+      -- リンクヒント（Vimium 風）
+      map("f", browser.hints, "Link hints")
+      map("F", function(id)
+        browser.hints(id, {
+          only_links = true,
+          action = function(target)
+            if target.href then
+              browser.open({ url = target.href, layout = "vsplit" })
+            end
+          end,
+        })
+      end, "Open link hint in vsplit")
+      map("yf", function(id)
+        browser.hints(id, {
+          only_links = true,
+          action = function(target)
+            if target.href then
+              vim.fn.setreg("+", target.href)
+              vim.fn.setreg('"', target.href)
+              vim.notify("Yanked: " .. target.href)
+            end
+          end,
+        })
+      end, "Yank link hint URL")
+
       -- 履歴・リロード・URL 操作
       map("h", browser.go_back, "Browser back")
       map("l", browser.go_forward, "Browser forward")
