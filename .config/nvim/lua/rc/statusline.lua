@@ -118,7 +118,7 @@ end
 
 local function redraw_status()
   if vim.v.exiting == vim.NIL then
-    pcall(vim.cmd.redrawstatus)
+    pcall(vim.cmd.redrawstatus, { bang = true })
   end
 end
 
