@@ -147,6 +147,7 @@ return {
   },
   {
     "numToStr/Comment.nvim",
+    dependencies = { "JoosepAlviste/nvim-ts-context-commentstring" },
     config = function()
       require("Comment").setup({
         pre_hook = require("ts_context_commentstring.integrations.comment_nvim").create_pre_hook(),
@@ -162,10 +163,10 @@ return {
   },
   {
     "andymass/vim-matchup",
-    event = "VeryLazy",
+    keys = {
+      { "%", mode = { "n", "x", "o" } },
+    },
     init = function()
-      -- Matchup clears this group even when the built-in matchparen is disabled.
-      vim.api.nvim_create_augroup("matchparen", { clear = false })
       vim.g.matchup_matchparen_offscreen = { method = "status_manual" }
       vim.g.matchup_matchparen_deferred = 1
       vim.g.matchup_matchparen_deferred_show_delay = 50
@@ -177,7 +178,6 @@ return {
         typescriptreact = { tagnameonly = 1 },
       }
     end,
-    dependencies = { "nvim-treesitter" },
     cond = not vim.g.vscode,
     config = function()
       for _, buf in ipairs(vim.api.nvim_list_bufs()) do
@@ -269,7 +269,7 @@ return {
         end
       end
     end,
-    event = "VeryLazy",
+    event = "BufReadPost",
     cond = not vim.g.vscode,
   },
   {

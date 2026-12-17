@@ -5,7 +5,6 @@ end
 -- Pre-disable built-in runtime plugins before inits 3 (matching lua/config/lazy.lua)
 vim.g.loaded_gzip = 1
 vim.g.loaded_matchit = 1
-vim.g.loaded_matchparen = 1
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
 vim.g.loaded_nvim_dir_plugin = true

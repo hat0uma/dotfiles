@@ -2,7 +2,6 @@ local M = {
   {
     "nvim-treesitter/nvim-treesitter",
     branch = "main",
-    event = "VeryLazy",
     cmd = { "TSUpdate", "TSBuild", "TSInstall", "TSInstallFromGrammar", "TSUninstall", "TSLog" },
     config = function()
       local parser = require("plugins.treesitter.parser")
@@ -122,7 +121,7 @@ local M = {
   },
   {
     "windwp/nvim-ts-autotag",
-    dependencies = { "nvim-treesitter" },
+    event = "InsertEnter",
     config = function()
       require("nvim-ts-autotag").setup({
         opts = {
@@ -132,13 +131,6 @@ local M = {
         },
       })
     end,
-    ft = {
-      "typescript",
-      "typescriptreact",
-      "javascript",
-      "javascript",
-      "html",
-    },
   },
   {
     "Badhi/nvim-treesitter-cpp-tools",
@@ -153,14 +145,12 @@ local M = {
   },
   {
     "JoosepAlviste/nvim-ts-context-commentstring",
-    dependencies = { "nvim-treesitter" },
     config = function()
       vim.g.skip_ts_context_commentstring_module = true
       require("ts_context_commentstring").setup({
         enable_autocmd = false,
       })
     end,
-    ft = { "typescript", "typescriptreact", "javascript", "javascript" },
   },
 }
 return M
