@@ -2,19 +2,36 @@ local function prefer_native_git()
   if not rc.sys.is_windows then
     return
   end
-  local git_path = vim.fn.resolve(vim.fn.exepath("git"))
-  if git_path == "" then
-    return
+
+  local env_path = vim.env.PATH or ""
+  local git_root
+  for entry in vim.gsplit(env_path, ";", { plain = true }) do
+    local lower = entry:gsub("[/\\]+$", ""):lower()
+    if lower:match("[/\\]git[/\\](ucrt64|mingw64|clangarm64)[/\\]bin$") then
+      return
+    end
+    if not git_root then
+      local root = entry:gsub("[/\\]+$", ""):match("^(.+)[/\\][Cc][Mm][Dd]$")
+      if root and root:lower():match("[/\\]git$") and vim.uv.fs_stat(vim.fs.joinpath(entry, "git.exe")) then
+        git_root = root
+      end
+    end
+  end
+
+  if not git_root then
+    local git_path = vim.fn.resolve(vim.fn.exepath("git"))
+    if git_path == "" then
+      return
+    end
+    git_root = vim.fs.dirname(vim.fs.dirname(git_path))
   end
 
   -- Use directly the git.exe under <msystem>/bin to skip the cmd/git.exe wrapper.
   -- Newer Git for Windows ships ucrt64 instead of mingw64.
-  local cmd_dir = vim.fs.dirname(git_path) -- e.g., C:/Program Files/Git/cmd
-  local git_root = vim.fs.dirname(cmd_dir)
   for _, msystem in ipairs({ "ucrt64", "mingw64", "clangarm64" }) do
     local bin = vim.fs.joinpath(git_root, msystem, "bin")
     if vim.uv.fs_stat(vim.fs.joinpath(bin, "git.exe")) then
-      vim.env.PATH = bin .. ";" .. vim.env.PATH
+      vim.env.PATH = bin .. ";" .. env_path
       break
     end
   end
@@ -126,20 +143,27 @@ return {
   },
   {
     "lewis6991/gitsigns.nvim",
-    dependencies = { "nvim-lua/plenary.nvim" },
     cmd = "Gitsigns",
     init = function()
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "VeryLazy",
-        once = true,
-        callback = vim.schedule_wrap(function()
-          -- Gitsigns attaches to buffers that are already open.
+      local group = vim.api.nvim_create_augroup("rc.gitsigns.load", { clear = true })
+      vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile" }, {
+        group = group,
+        callback = function(ev)
+          local name = ev.file or vim.api.nvim_buf_get_name(ev.buf)
+          if name == "" or name:match("^[%a][%w+.-]*://") then
+            return
+          end
+          if not vim.fs.root(ev.buf, ".git") then
+            return
+          end
+          pcall(vim.api.nvim_del_augroup_by_name, "rc.gitsigns.load")
           prefer_native_git()
           require("lazy").load({ plugins = { "gitsigns.nvim" } })
-        end),
+        end,
       })
     end,
     config = function()
+      prefer_native_git()
       require("gitsigns").setup({
         trouble = false,
         signcolumn = true,
