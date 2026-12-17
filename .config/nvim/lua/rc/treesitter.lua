@@ -45,19 +45,22 @@ function M.setup()
         if vim.b[ev.buf].ts_highlight then
           vim.treesitter.stop(ev.buf)
         end
+        rc.fold.apply_provider(ev.buf, nil)
         return
       end
 
       if vim.b[ev.buf].ts_highlight then
         local active = vim.treesitter.highlighter.active[ev.buf]
         if active and active.tree:lang() == lang then
+          rc.fold.apply_provider(ev.buf, lang)
           return
         end
       end
 
       -- Sets b:ts_highlight = true before runtime syntax/syntax.vim's syntaxset
       -- FileType autocmd runs, bypassing redundant legacy syntax/<ft>.vim.
-      pcall(vim.treesitter.start, ev.buf, lang)
+      local started = pcall(vim.treesitter.start, ev.buf, lang)
+      rc.fold.apply_provider(ev.buf, started and lang or nil)
     end,
   })
 end

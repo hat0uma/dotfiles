@@ -192,6 +192,7 @@ end, {})
 _G.rc = require("rc")
 
 rc.treesitter.setup()
+rc.fold.setup()
 rc.colorscheme_cache.setup_commands()
 
 if not vim.g.vscode then
