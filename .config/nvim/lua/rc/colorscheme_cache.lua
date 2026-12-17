@@ -1,7 +1,7 @@
 local M = {}
 
-local CACHE_VERSION = "v1"
-local CACHE_FILENAME = "rc_rosepine_dawn_cache.lua"
+local CACHE_VERSION = "v2"
+local CACHE_FILENAME = "rc_rosepine_dawn_cache.luac"
 local SOURCE_FILES = {
   "lua/plugins/colorscheme/rosepine.lua",
   "lua/plugins/colorscheme/init.lua",
@@ -112,6 +112,11 @@ function M.build()
   lines[#lines + 1] = "return true"
 
   local content = table.concat(lines, "\n") .. "\n"
+  local chunk, load_err = load(content, "@rc_colorscheme_cache", "t")
+  if not chunk then
+    return false, load_err
+  end
+  local bytecode = string.dump(chunk, true)
   local tmp_path = string.format("%s.tmp.%d.%d", path, vim.fn.getpid(), vim.uv.hrtime())
 
   local fd, open_err = vim.uv.fs_open(tmp_path, "w", 420)
@@ -119,7 +124,7 @@ function M.build()
     return false, open_err
   end
 
-  local ok_write, write_err = vim.uv.fs_write(fd, content, 0)
+  local ok_write, write_err = vim.uv.fs_write(fd, bytecode, 0)
   vim.uv.fs_close(fd)
   if not ok_write then
     vim.uv.fs_unlink(tmp_path)
@@ -142,7 +147,7 @@ function M.apply()
     return false
   end
 
-  local chunk = loadfile(path)
+  local chunk = loadfile(path, "b")
   if not chunk then
     return false
   end

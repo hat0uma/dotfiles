@@ -20,7 +20,7 @@ local rosepine_opts = {
 return {
   "rose-pine/neovim",
   name = "rose-pine",
-  lazy = false,
+  lazy = true,
   config = function()
     if vim.g._rc_colorscheme_cached and not vim.g._rc_colorscheme_force_rebuild then
       return

@@ -196,6 +196,10 @@ end
 
 require("config.lazy")
 
+if not vim.g.vscode and not vim.g._rc_colorscheme_cached then
+  require("lazy").load({ plugins = { "rose-pine" } })
+end
+
 rc.terminal.setup()
 rc.winbar.setup()
 rc.scratch.setup()
