@@ -61,24 +61,34 @@ if ((Test-Path $localBinPath) -and ($env:PATH -split ';' -notcontains $localBinP
 # ==============================================================================
 # Neovim
 # ==============================================================================
-# noctty puts its own folder on PATH, and that folder ships an older conpty.dll.
+# Skip Windows UCRT locale resolution in Neovim (~15ms at startup) by passing LANG=C.
+# Also, noctty puts its own folder on PATH, and that folder ships an older conpty.dll.
 # Neovim loads "conpty.dll" from PATH at startup (before init.lua), and that
 # ConPTY waits up to 3s for a DA1 reply on every pty job (e.g. Neogit's commit).
 # Fixed upstream in microsoft/terminal#20536. Start nvim without that folder.
-if ($env:GHOSTTY_BIN_DIR)
+function nvim
 {
-    function nvim
+    $origLang = $env:LANG
+    $origPath = $env:PATH
+    try
     {
-        $nocttyDir = $env:GHOSTTY_BIN_DIR.TrimEnd('\', '/')
-        $origPath = $env:PATH
-        try
+        $env:LANG = "C"
+        if ($env:GHOSTTY_BIN_DIR)
         {
+            $nocttyDir = $env:GHOSTTY_BIN_DIR.TrimEnd('\', '/')
             $env:PATH = ($origPath -split ';' | Where-Object { $_ -and $_.TrimEnd('\', '/') -ne $nocttyDir }) -join ';'
-            nvim.exe @args
-        } finally
-        {
-            $env:PATH = $origPath
         }
+        nvim.exe @args
+    } finally
+    {
+        if ($null -eq $origLang)
+        {
+            Remove-Item Env:LANG -ErrorAction SilentlyContinue
+        } else
+        {
+            $env:LANG = $origLang
+        }
+        $env:PATH = $origPath
     }
 }
 
