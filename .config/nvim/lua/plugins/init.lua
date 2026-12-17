@@ -86,21 +86,6 @@ return {
     end,
   },
   {
-    "hat0uma/project.nvim",
-    config = function()
-      require("project_nvim").setup({
-        patterns = {
-          ".git",
-          ".svn",
-        },
-        detection_methods = { "pattern", "lsp" },
-        ignore_lsp = { "null-ls" },
-      })
-      require("project_nvim.project").on_buf_enter()
-    end,
-    event = "VeryLazy",
-  },
-  {
     "danymat/neogen",
     keys = {
       {

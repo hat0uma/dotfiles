@@ -42,6 +42,7 @@ local modules = {
   git = "rc.git",
   img = "rc.img",
   path = "rc.path",
+  project = "rc.project",
   projectrc = "rc.projectrc",
   editor = "rc.editor",
   scratch = "rc.scratch",

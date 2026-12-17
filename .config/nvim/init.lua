@@ -218,6 +218,7 @@ else
 end
 rc.curcenter.setup()
 rc.operator_textobj.setup()
+rc.project.setup()
 if not vim.g.vscode then
   vim.api.nvim_create_autocmd("FileType", {
     group = vim.api.nvim_create_augroup("rc.lint", { clear = true }),
