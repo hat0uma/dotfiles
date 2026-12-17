@@ -31,7 +31,7 @@ vim.o.helplang = "ja,en"
 vim.o.number = true
 vim.o.relativenumber = true
 vim.o.laststatus = 3
-vim.o.cmdheight = 1
+vim.o.cmdheight = 0
 vim.o.showmatch = true
 -- vim.o.helpheight = 999
 vim.o.list = true
@@ -199,6 +199,12 @@ if not vim.g.vscode then
   rc.colorscheme_cache.apply()
   rc.statusline.setup()
   rc.statuscol.setup()
+  require("vim._core.ui2").enable({
+    enable = true,
+    msg = {
+      targets = { default = "cmd" },
+    },
+  })
 end
 
 require("config.lazy")
