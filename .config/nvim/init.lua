@@ -198,6 +198,7 @@ rc.colorscheme_cache.setup_commands()
 if not vim.g.vscode then
   rc.colorscheme_cache.apply()
   rc.statusline.setup()
+  rc.statuscol.setup()
 end
 
 require("config.lazy")

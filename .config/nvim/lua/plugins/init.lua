@@ -257,36 +257,6 @@ return {
       require("todo-comments").setup({})
     end,
   },
-  {
-    "luukvbaal/statuscol.nvim",
-    config = function()
-      local builtin = require("statuscol.builtin")
-      require("statuscol").setup({
-        relculright = true,
-        segments = {
-          { sign = { namespace = { "diagnostic" }, maxwidth = 1, colwidth = 2 } },
-          { text = { builtin.lnumfunc }, click = "v:lua.ScLa" },
-          { text = { " " } },
-          {
-            sign = {
-              namespace = { "gitsign" },
-              maxwidth = 1,
-              colwidth = 2,
-            },
-          },
-          {
-            text = {
-              function(args)
-                return builtin.foldfunc(args) .. " "
-              end,
-            },
-            click = "v:lua.ScFa",
-          },
-        },
-      })
-    end,
-    event = "VeryLazy",
-  },
   { "stevearc/profile.nvim" },
   {
     "hat0uma/csvview.nvim",
