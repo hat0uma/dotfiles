@@ -60,16 +60,6 @@ return {
     },
   },
   {
-    "ThePrimeagen/refactoring.nvim",
-    dependencies = {
-      "nvim-lua/plenary.nvim",
-      "nvim-treesitter/nvim-treesitter",
-    },
-    config = function()
-      require("refactoring").setup({})
-    end,
-  },
-  {
     "haya14busa/vim-asterisk",
     config = function()
       vim.keymap.set("", "*", "<Plug>(asterisk-z*)", {})

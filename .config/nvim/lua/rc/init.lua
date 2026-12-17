@@ -52,6 +52,7 @@ local modules = {
   ambiwidth = "rc.ambiwidth",
   treesitter = "rc.treesitter",
   colorscheme_cache = "rc.colorscheme_cache",
+  lint = "rc.lint",
   statusline = "rc.statusline",
   operator_textobj = "rc.operator_textobj",
 }

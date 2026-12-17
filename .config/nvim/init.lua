@@ -217,6 +217,15 @@ else
 end
 rc.curcenter.setup()
 rc.operator_textobj.setup()
+if not vim.g.vscode then
+  vim.api.nvim_create_autocmd("FileType", {
+    group = vim.api.nvim_create_augroup("rc.lint", { clear = true }),
+    pattern = { "lua", "go" },
+    callback = function(ev)
+      rc.lint.attach(ev.buf, ev.match)
+    end,
+  })
+end
 -- rc.git.autofetch.enable()
 -- rc.projectrc.setup()
 
