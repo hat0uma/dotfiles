@@ -2,82 +2,83 @@ local t = function(str)
   return vim.api.nvim_replace_termcodes(str, true, true, true)
 end
 
+local WINHIGHLIGHT = "Normal:Normal,FloatBorder:Grey,CursorLine:PmenuSel,Search:None"
+local DISABLED_FILETYPES = { "denite-filter", "TelescopePrompt", "LspRenamePrompt" }
+local MAX_BUFFER_BYTES = 5 * 1024 * 1024
+
 local spec = {
   "saghen/blink.cmp",
   version = "1.*",
+  cond = not vim.g.vscode,
+  event = { "InsertEnter", "CmdlineEnter" },
+  dependencies = { "L3MON4D3/LuaSnip" },
   config = function()
-    -- winhighlight = "Normal:Normal,FloatBorder:Grey,CursorLine:PmenuSel,Search:None",
-    -- vim.api.nvim_set_hl(0, "BlinkCmpMenu", { link = "Normal" })
-    -- vim.api.nvim_set_hl(0, "BlinkCmpMenuBorder", { link = "Grey" })
-    require("blink-cmp").setup({
+    require("blink.cmp").setup({
+      enabled = function()
+        return not vim.tbl_contains(DISABLED_FILETYPES, vim.bo.filetype)
+      end,
+
       keymap = {
         preset = "none",
-        ["<C-space>"] = {
-          function(cmp)
-            if cmp.is_visible() then
-              return cmp.hide()
-            else
-              return cmp.show()
-            end
-          end,
-        },
-        ["<CR>"] = {
-          function(cmp)
-            if vim.api.nvim_get_mode().mode == "c" then
-              return
-            end
-            return cmp.accept()
-          end,
-          "fallback",
-        },
+        ["<C-space>"] = { "show", "fallback" },
+        ["<CR>"] = { "select_and_accept", "fallback" },
         ["<C-e>"] = { "cancel", "fallback" },
         ["<C-p>"] = { "select_prev", "fallback" },
         ["<C-n>"] = { "select_next", "fallback" },
-        ["<C-b>"] = { "scroll_documentation_up", "fallback" },
-        ["<C-f>"] = { "scroll_documentation_down", "fallback" },
         ["<Tab>"] = {
-          function(cmp)
-            local _, neogen = pcall(require, "neogen")
-            if cmp.snippet_active() then
-              return cmp.accept()
-            elseif neogen and neogen.jumpable() then
+          "select_next",
+          "snippet_forward",
+          function()
+            local ok, neogen = pcall(require, "neogen")
+            if ok and neogen.jumpable() then
               vim.fn.feedkeys(t("<cmd>lua require('neogen').jump_next()<CR>"), "")
               return true
-            else
-              return cmp.select_next()
             end
           end,
-          "snippet_forward",
           "fallback",
         },
         ["<S-Tab>"] = {
-          function(cmp)
-            local _, neogen = pcall(require, "neogen")
-            if cmp.snippet_active() then
-              return cmp.cancel()
-            elseif neogen and neogen.jumpable(-1) then
+          "select_prev",
+          "snippet_backward",
+          function()
+            local ok, neogen = pcall(require, "neogen")
+            if ok and neogen.jumpable(-1) then
               vim.fn.feedkeys(t("<cmd>lua require('neogen').jump_prev()<CR>"), "")
               return true
-            else
-              return cmp.select_prev()
             end
           end,
-          "snippet_backward",
           "fallback",
         },
       },
 
       completion = {
         list = { selection = { preselect = false, auto_insert = true } },
-
-        trigger = { show_on_blocked_trigger_characters = {} },
-
-        menu = { border = "rounded", auto_show = true },
-        documentation = { window = { border = "rounded" }, auto_show = true },
+        menu = {
+          border = "rounded",
+          winhighlight = WINHIGHLIGHT,
+          draw = {
+            columns = { { "kind_icon" }, { "label", "label_description", gap = 1 }, { "kind" } },
+          },
+        },
+        documentation = {
+          auto_show = true,
+          window = { border = "rounded", winhighlight = WINHIGHLIGHT },
+        },
         accept = { auto_brackets = { enabled = false } },
       },
 
       cmdline = {
+        keymap = { preset = "cmdline" },
+        sources = function()
+          local type = vim.fn.getcmdtype()
+          if type == "/" or type == "?" then
+            return { "buffer" }
+          end
+          if type == ":" or type == "@" then
+            return { "path", "cmdline" }
+          end
+          return {}
+        end,
         completion = {
           list = { selection = { preselect = false, auto_insert = true } },
           menu = { auto_show = true },
@@ -86,25 +87,30 @@ local spec = {
       },
 
       snippets = { preset = "luasnip" },
-      appearance = {
-        use_nvim_cmp_as_default = true,
-        nerd_font_variant = "mono",
-      },
+      appearance = { nerd_font_variant = "mono" },
 
       sources = {
-        default = { "lsp", "path", "snippets", "buffer" },
-        per_filetype = {
-          codecompanion = { "codecompanion" },
-        },
+        default = { "lsp", "snippets", "buffer", "path" },
         providers = {
-          lsp = {
-            override = {
-              get_trigger_characters = function(self)
-                local trigger_characters = self:get_trigger_characters()
-                vim.list_extend(trigger_characters, { "\n", "\t", " " })
-                return trigger_characters
+          buffer = {
+            opts = {
+              get_bufnrs = function()
+                local buf = vim.api.nvim_get_current_buf()
+                local byte_size = vim.api.nvim_buf_get_offset(buf, vim.api.nvim_buf_line_count(buf))
+                if byte_size > MAX_BUFFER_BYTES then
+                  return {}
+                end
+                return { buf }
               end,
             },
+          },
+          cmdline = {
+            -- hide ":resize" for prioritizing ":restart"
+            transform_items = function(_, items)
+              return vim.tbl_filter(function(item)
+                return item.label ~= "resize"
+              end, items)
+            end,
           },
         },
       },
@@ -112,9 +118,49 @@ local spec = {
   end,
 }
 
+-- Static mirror of blink.cmp's get_lsp_capabilities() so LSP startup does not
+-- have to load blink.cmp before InsertEnter.
+local function default_lsp_capabilities()
+  return {
+    textDocument = {
+      completion = {
+        completionItem = {
+          snippetSupport = true,
+          commitCharactersSupport = false,
+          documentationFormat = { "markdown", "plaintext" },
+          deprecatedSupport = true,
+          preselectSupport = false,
+          tagSupport = { valueSet = { 1 } },
+          insertReplaceSupport = true,
+          resolveSupport = {
+            properties = {
+              "documentation",
+              "detail",
+              "additionalTextEdits",
+              "command",
+              "data",
+            },
+          },
+          insertTextModeSupport = { valueSet = { 1 } },
+          labelDetailsSupport = true,
+        },
+        completionList = {
+          itemDefaults = {
+            "commitCharacters",
+            "editRange",
+            "insertTextFormat",
+            "insertTextMode",
+            "data",
+          },
+        },
+        contextSupport = true,
+        insertTextMode = 1,
+      },
+    },
+  }
+end
+
 return {
   spec = spec,
-  get_lsp_capabilities = function(...)
-    return require("blink-cmp").get_lsp_capabilities(...)
-  end,
+  get_lsp_capabilities = default_lsp_capabilities,
 }

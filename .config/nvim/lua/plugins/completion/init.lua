@@ -1,4 +1,4 @@
-local provider = require("plugins.completion.cmp")
+local provider = require("plugins.completion.blink")
 local M = provider.spec
 
 local keys = {

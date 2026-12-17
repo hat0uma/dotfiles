@@ -17,6 +17,7 @@ return {
         },
         border = "rounded",
         native_types = {},
+        on_reposition = require("tiny-cmdline").adapters.blink,
       })
     end,
   },
