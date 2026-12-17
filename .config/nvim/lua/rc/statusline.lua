@@ -227,6 +227,9 @@ local function compute_buf_name(buf)
 end
 
 local function format_diagnostics(buf)
+  if not package.loaded["vim.diagnostic"] then
+    return ""
+  end
   local ok, counts = pcall(vim.diagnostic.count, buf)
   if not ok or type(counts) ~= "table" then
     return ""
@@ -494,9 +497,12 @@ function M.setup()
     end,
   })
 
-  api.nvim_create_autocmd({ "DiagnosticChanged", "BufEnter", "InsertLeave" }, {
+  api.nvim_create_autocmd({ "DiagnosticChanged", "InsertLeave" }, {
     group = group,
     callback = function(ev)
+      if not package.loaded["vim.diagnostic"] then
+        return
+      end
       local m = api.nvim_get_mode().mode
       if m:sub(1, 1) == "i" and ev.event == "DiagnosticChanged" then
         return
