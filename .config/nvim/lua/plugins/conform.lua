@@ -23,7 +23,7 @@ vim.g.format_on_save_mode = "Buffer" --- @type "Hunks"|"Buffer"
 ---@param client vim.lsp.Client
 ---@return boolean
 local function filter(client)
-  if client.name == "tsserver" or client.name == "typescript-tools" then
+  if client.name == "tsserver" or client.name == "typescript-tools" or client.name == "vtsls" then
     local biome = vim.lsp.get_clients({ bufnr = vim.api.nvim_get_current_buf(), name = "biome" })
     if #biome > 0 then
       return false

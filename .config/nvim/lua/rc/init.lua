@@ -55,6 +55,7 @@ local modules = {
   colorscheme_cache = "rc.colorscheme_cache",
   fold = "rc.fold",
   lint = "rc.lint",
+  lsp = "rc.lsp",
   statuscol = "rc.statuscol",
   statusline = "rc.statusline",
   operator_textobj = "rc.operator_textobj",

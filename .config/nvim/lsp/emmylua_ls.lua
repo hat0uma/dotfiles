@@ -1,6 +1,29 @@
+local root_markers1 = {
+  ".emmyrc.json",
+  ".emmyrc.lua",
+  ".luarc.json",
+  ".luarc.jsonc",
+}
+local root_markers2 = {
+  ".luacheckrc",
+  ".stylua.toml",
+  "stylua.toml",
+  "selene.toml",
+  "selene.yml",
+}
+
+local library = {}
+local lspconfig_types = vim.fs.joinpath(vim.fn.stdpath("data"), "lazy", "nvim-lspconfig", "lua", "lspconfig")
+if vim.uv.fs_stat(lspconfig_types) then
+  library[#library + 1] = lspconfig_types
+end
+
 ---@type vim.lsp.Config
 return {
+  cmd = { "emmylua_ls" },
   filetypes = { "lua" },
+  root_markers = { root_markers1, root_markers2, { ".git" } },
+  workspace_required = false,
   on_init = function(client)
     -- If the workspace has its own emmylua_ls/lua_ls config file, defer to it.
     if client.workspace_folders then
@@ -14,7 +37,7 @@ return {
     end
   end,
   settings = {
-    -- Disable nvim-lspconfig's default `emmylua` table so emmylua_ls reads `Lua`,
+    -- Disable default `emmylua` table so emmylua_ls reads `Lua`,
     -- which lazydev.nvim populates dynamically (VIMRUNTIME, plugins, vima, etc.).
     emmylua = vim.NIL,
     Lua = {
@@ -23,10 +46,7 @@ return {
       runtime = { version = "LuaJIT" },
       diagnostics = { globals = { "vim" } },
       workspace = {
-        library = {
-          -- For LSP Settings Type Annotations: https://github.com/neovim/nvim-lspconfig#lsp-settings-type-annotations
-          vim.api.nvim_get_runtime_file("lua/lspconfig", false)[1],
-        },
+        library = library,
       },
     },
   },
