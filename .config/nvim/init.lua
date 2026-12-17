@@ -3,12 +3,18 @@ if vim.loader then
 end
 
 -- Pre-disable built-in runtime plugins before inits 3 (matching lua/config/lazy.lua)
+vim.g.loaded_gzip = 1
 vim.g.loaded_matchit = 1
 vim.g.loaded_matchparen = 1
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
+vim.g.loaded_nvim_dir_plugin = true
+vim.g.loaded_nvim_net_plugin = true
 vim.g.loaded_osc52 = 1
 vim.g.loaded_remote_plugins = 1
+vim.g.loaded_shada_plugin = 1
+vim.g.loaded_spellfile_plugin = true
+vim.g.loaded_tarPlugin = 1
 vim.g.loaded_2html_plugin = 1
 vim.g.loaded_tutor_mode_plugin = 1
 

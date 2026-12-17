@@ -217,11 +217,6 @@ return {
     },
   },
   { "gpanders/nvim-parinfer", ft = { "lisp", "yuck" } },
-  -- { "/elkowar/yuck.vim", ft = { "yuck" } },
-  { "PProvost/vim-ps1", ft = { "ps1" } },
-  { "hashivim/vim-vagrant", ft = { "ruby" } },
-  { "cespare/vim-toml", ft = { "toml" } },
-  { "kevinoid/vim-jsonc", ft = { "json", "jsonc" } },
   { "aklt/plantuml-syntax", ft = { "plantuml" } },
   {
     "weirongxu/plantuml-previewer.vim",
