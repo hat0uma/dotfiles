@@ -1,148 +1,244 @@
+--- Hooks for Neovim's native `:restart` (and `:mksession` in general).
+---
+--- * SessionWritePre/Post: temporarily hide special buffers (terminals, plugin UIs,
+---   virtual `scheme://` buffers, rc.scratch) from `:mksession`, and restore them
+---   afterwards so a cancelled `:qall` has no side effects.
+--- * VimLeavePre/SessionLoadPost: tabs that held only special windows are restored
+---   as empty `[No Name]` tabs; remember them before restart and close them after.
 local M = {}
 
-local SESSION_DIR = vim.fn.stdpath("cache") .. "/sessions"
-local SESSION_PATH = SESSION_DIR .. "/last.vim"
+local pending_restore = nil ---@type { sessionoptions: string, bufs: table<integer, { buflisted: boolean, buftype: string }> }?
 
-function M.setup()
-  vim.keymap.set("ca", "restart", function()
-    if vim.fn.getcmdtype() ~= ":" then
-      return "restart" -- disable in search
-    end
-    if vim.fn.getcmdline() ~= "restart" then
-      return "restart" -- perfetct match
-    end
-
-    return "lua rc.editor.restart()"
-  end, { expr = true })
-end
-
-function M.exec()
-  local gui_running = vim.fn.has("gui_running") == 1
-  if not gui_running or vim.g.neovide or vim.g.vima then
-    M._builtin_restart()
-  else
-    M._gui_restart()
+---@param buf integer
+---@return boolean
+local function is_special_buf(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return false
   end
-end
-
-----------------------------------------------------------
--- builtin
-----------------------------------------------------------
-function M._builtin_restart()
-  if vim.fn.isdirectory(SESSION_DIR) ~= 1 then
-    vim.uv.fs_mkdir(SESSION_DIR, 493) -- 755
+  local bt = vim.bo[buf].buftype
+  if bt == "help" then
+    return false
   end
-  vim.cmd.mksession({ SESSION_PATH, bang = true })
-  vim.cmd.restart({ "source", SESSION_PATH })
-end
-
-----------------------------------------------------------
--- for GUI
-----------------------------------------------------------
---- startup handler for new gui instance.
-function M._on_gui_startup()
-  -- notify startup completion to old instance
-  local channel = vim.fn.sockconnect("pipe", vim.env.NVIM, { rpc = true })
-  vim.rpcrequest(channel, "nvim_exec_lua", "vim.g.restart_completed = true", {})
-  vim.fn.chanclose(channel)
-
-  -- restore session
-  vim.cmd.source(SESSION_PATH)
-end
-
-local function get_first_unsaved_buf()
-  local bufs = vim.api.nvim_list_bufs()
-  for _, bufnr in ipairs(bufs) do
-    if vim.api.nvim_get_option_value("modified", { buf = bufnr }) then
-      return bufnr
-    end
-  end
-  return nil
-end
-
---- Get command to start new instance.
----@return string[]|nil
-local function get_restart_cmd()
-  local gui_cmd = nil
-  if vim.g.neovide then
-    gui_cmd = { "neovide", "--" }
-  end
-
-  if not gui_cmd then
-    return nil
-  end
-
-  local start_cmd = vim.list_extend(gui_cmd, {
-    "--cmd",
-    "autocmd VimEnter * ++once lua require('rc.editor')._on_gui_startup()",
-  })
-
-  return start_cmd
-end
-
-local function can_restart()
-  local unsaved_buf = get_first_unsaved_buf()
-  if not unsaved_buf then
+  if bt ~= "" then
     return true
   end
-
-  vim.api.nvim_win_set_buf(0, unsaved_buf)
-  vim.wait(1)
-  local choice = vim.fn.confirm("Save changes?", "&Yes\n&No")
-  if choice == 0 then
-    print("interrupted")
-  elseif choice == 1 then
-    -- yes
-    vim.cmd.write()
-    return can_restart()
-  elseif choice == 2 then
-    vim.cmd.bdelete({ bang = true })
-    return can_restart()
+  if vim.b[buf].rc_scratch == true then
+    return true
   end
-
-  return false
+  local name = vim.api.nvim_buf_get_name(buf)
+  return name:match("^[%a][%w+.-]*://") ~= nil
 end
 
---- Restart neovim GUI.
----@param opts? { force: boolean }
-function M._gui_restart(opts)
-  opts = opts or { force = false }
-  -- get restart command
-  local restart_cmd = get_restart_cmd()
-  if not restart_cmd then
-    vim.notify("Unsupported GUI.")
+---@param tab integer
+---@return integer[]
+local function list_normal_wins(tab)
+  return vim.tbl_filter(function(win)
+    return vim.api.nvim_win_get_config(win).relative == ""
+  end, vim.api.nvim_tabpage_list_wins(tab))
+end
+
+---@param tab integer
+---@return boolean
+local function is_special_only_tab(tab)
+  local wins = list_normal_wins(tab)
+  if #wins == 0 then
+    return false
+  end
+  for _, win in ipairs(wins) do
+    if not is_special_buf(vim.api.nvim_win_get_buf(win)) then
+      return false
+    end
+  end
+  return true
+end
+
+---@param buf integer
+---@return boolean
+local function is_clean_empty_buf(buf)
+  if not vim.api.nvim_buf_is_valid(buf) then
+    return false
+  end
+  if vim.bo[buf].buftype ~= "" or vim.api.nvim_buf_get_name(buf) ~= "" or vim.bo[buf].modified then
+    return false
+  end
+  if vim.api.nvim_buf_is_loaded(buf) then
+    if vim.api.nvim_buf_line_count(buf) ~= 1 then
+      return false
+    end
+    if (vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] or "") ~= "" then
+      return false
+    end
+  end
+  return true
+end
+
+local function meta_path()
+  return vim.fs.joinpath(vim.fn.stdpath("state"), "restart-meta.json")
+end
+
+--- Undo everything done in SessionWritePre.
+local function restore_write_state()
+  local state = pending_restore
+  if not state then
+    return
+  end
+  pending_restore = nil
+
+  local saved_ei = vim.o.eventignore
+  vim.opt.eventignore:append("OptionSet")
+  for buf, opts in pairs(state.bufs) do
+    if vim.api.nvim_buf_is_valid(buf) then
+      pcall(function()
+        vim.bo[buf].buftype = opts.buftype
+        vim.bo[buf].buflisted = opts.buflisted
+      end)
+    end
+  end
+  vim.o.eventignore = saved_ei
+  vim.o.sessionoptions = state.sessionoptions
+end
+
+local function on_session_write_pre()
+  if pending_restore then
+    restore_write_state()
+  end
+
+  local saved_sessionoptions = vim.o.sessionoptions
+  vim.opt.sessionoptions:remove({ "blank", "terminal" })
+
+  local saved_ei = vim.o.eventignore
+  vim.opt.eventignore:append("OptionSet")
+  local bufs = {}
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if is_special_buf(buf) then
+      local bt = vim.bo[buf].buftype
+      bufs[buf] = { buflisted = vim.bo[buf].buflisted, buftype = bt }
+      vim.bo[buf].buflisted = false
+      if bt == "nowrite" or bt == "" then
+        -- `:mksession` skips windows of 'nofile' buffers
+        vim.bo[buf].buftype = "nofile"
+      end
+    end
+  end
+  vim.o.eventignore = saved_ei
+
+  pending_restore = { sessionoptions = saved_sessionoptions, bufs = bufs }
+  -- fallback in case `:mksession` fails before SessionWritePost
+  vim.schedule(restore_write_state)
+end
+
+local function on_vim_leave_pre()
+  if vim.v.exitreason ~= "restart" then
     return
   end
 
-  -- check can restart
-  if not opts.force and not can_restart() then
+  local tabs = vim.api.nvim_list_tabpages()
+  local empty_tabs = {}
+  for i, tab in ipairs(tabs) do
+    if is_special_only_tab(tab) then
+      table.insert(empty_tabs, i)
+    end
+  end
+
+  local path = meta_path()
+  if #empty_tabs > 0 then
+    pcall(function()
+      vim.fn.mkdir(vim.fn.stdpath("state"), "p")
+      local data = vim.json.encode({ tab_count = #tabs, empty_tabs = empty_tabs, saved_at = os.time() })
+      vim.fn.writefile({ data }, path)
+    end)
+  else
+    pcall(vim.fs.rm, path, { force = true })
+  end
+end
+
+--- Close tabs (given in descending order) that were restored as empty `[No Name]` tabs.
+---@param indices integer[]
+local function close_empty_tabs(indices)
+  for _, tab_idx in ipairs(indices) do
+    local tabs = vim.api.nvim_list_tabpages()
+    if #tabs <= 1 then
+      break
+    end
+    local tab = tabs[tab_idx]
+    if tab then
+      local wins = list_normal_wins(tab)
+      local bufs = {}
+      local closable = #wins > 0
+      for _, win in ipairs(wins) do
+        local buf = vim.api.nvim_win_get_buf(win)
+        if not is_clean_empty_buf(buf) then
+          closable = false
+          break
+        end
+        table.insert(bufs, buf)
+      end
+
+      if closable then
+        pcall(vim.cmd, tab_idx .. "tabclose")
+        for _, buf in ipairs(bufs) do
+          if vim.api.nvim_buf_is_valid(buf) and #vim.fn.win_findbuf(buf) == 0 and is_clean_empty_buf(buf) then
+            pcall(vim.api.nvim_buf_delete, buf, { force = true })
+          end
+        end
+      end
+    end
+  end
+end
+
+local function on_session_load_post()
+  if vim.v.startreason ~= "restart" then
     return
   end
 
-  -- create session
-  vim.cmd.mksession({ SESSION_PATH, bang = true })
+  -- NOTE: session files fire `doautoall SessionLoadPost`, so this runs once per buffer.
+  -- The first call consumes the metadata; later calls find nothing.
+  local path = meta_path()
+  if vim.fn.filereadable(path) ~= 1 then
+    return
+  end
+  local ok_read, lines = pcall(vim.fn.readfile, path)
+  pcall(vim.fs.rm, path, { force = true })
+  if not ok_read then
+    return
+  end
 
-  -- start new instance
-  vim.g.restart_completed = false
-  local handle = vim.system(restart_cmd, { detach = true })
+  local ok, meta = pcall(vim.json.decode, table.concat(lines, "\n"))
+  if
+    not ok
+    or type(meta) ~= "table"
+    or type(meta.empty_tabs) ~= "table"
+    or type(meta.saved_at) ~= "number"
+    or math.abs(os.time() - meta.saved_at) > 60
+    or meta.tab_count ~= #vim.api.nvim_list_tabpages()
+  then
+    return
+  end
 
-  -- wait startup completion
-  local ok, kind = vim.wait(5000, function()
-    return vim.g.restart_completed
+  local indices = vim.tbl_filter(function(i)
+    return type(i) == "number"
+  end, meta.empty_tabs)
+  table.sort(indices, function(a, b)
+    return a > b
   end)
 
-  -- Check if the GUI startup was successful.
-  if not ok then
-    local msg = kind == -1 and "GUI startup timeout." or "GUI startup interrupted."
-    vim.notify(msg, vim.log.levels.WARN)
+  -- `doautoall` temporarily switches window buffers while executing autocmds;
+  -- closing tabs in the middle of that corrupts the restored layout.
+  vim.schedule(function()
+    close_empty_tabs(indices)
+  end)
+end
 
-    if not handle:is_closing() then
-      handle:kill(9)
-    end
+function M.setup()
+  if vim.g.vscode then
     return
   end
 
-  vim.cmd.quitall({ bang = true })
+  local group = vim.api.nvim_create_augroup("rc.restart", { clear = true })
+  vim.api.nvim_create_autocmd("SessionWritePre", { group = group, callback = on_session_write_pre })
+  vim.api.nvim_create_autocmd("SessionWritePost", { group = group, callback = restore_write_state })
+  vim.api.nvim_create_autocmd("VimLeavePre", { group = group, callback = on_vim_leave_pre })
+  vim.api.nvim_create_autocmd("SessionLoadPost", { group = group, callback = on_session_load_post })
 end
 
 return M

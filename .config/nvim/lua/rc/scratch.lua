@@ -36,6 +36,7 @@ function M.open(lang)
   vim.api.nvim_buf_set_name(buf, bufname)
   vim.bo[buf].bufhidden = "hide"
   vim.bo[buf].swapfile = false
+  vim.b[buf].rc_scratch = true
   local ft = vim.filetype.match({ buf = buf })
   if ft then
     vim.bo[buf].filetype = ft

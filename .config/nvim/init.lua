@@ -104,7 +104,7 @@ vim.o.mousefocus = false
 
 -- :h 'sessionoptions'
 local sessionoptions = {
-  "blank", --empty windows
+  -- "blank", --empty windows
   "buffers", --hidden and unloaded buffers, not just those in windows
   "curdir", --the current directory
   "folds", --manually created folds, opened/closed folds and local fold options
@@ -116,7 +116,7 @@ local sessionoptions = {
   "resize", --size of the Vim window: 'lines' and 'columns'
   -- "sesdir", --the directory in which the session file is located will become the current directory (useful with projects accessed over a network from different systems)
   "tabpages", --all tab pages; without this only the current tab page is restored, so that you can make a session for each tab page separately
-  "terminal", --include terminal windows where the command can be restored
+  -- "terminal", --include terminal windows where the command can be restored
   "winpos", --position of the whole Vim window
   "winsize", --window sizes
 }
