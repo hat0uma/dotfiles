@@ -25,6 +25,7 @@ end
 function M.setup()
   require("rc.terminal.dir").setup()
   require("rc.terminal.editor").setup()
+  require("rc.terminal.guard").setup()
 
   -- commands for script
   -- This command is intended to be called via RPC from shell scripts in the terminal.
@@ -44,5 +45,6 @@ function M.setup()
 end
 
 M.shell = require("rc.terminal.shell")
+M.guard = require("rc.terminal.guard")
 
 return M

@@ -37,3 +37,24 @@ function _notify_after_command(){
 
 add-zsh-hook preexec _notify_before_command
 add-zsh-hook precmd _notify_after_command
+
+# OSC 133 shell integration (prompt / command execution tracking)
+function _osc133_preexec() {
+    local cmd="${1%%[[:space:]]*}"
+    cmd="${cmd//[^[:print:]]/}"
+    cmd="${cmd//;/}"
+    if [[ -n $cmd ]]; then
+        printf '\e]133;C;cmd=%s\e\\' "$cmd"
+    else
+        printf '\e]133;C\e\\'
+    fi
+}
+
+function _osc133_precmd() {
+    local last_status="$?"
+    printf '\e]133;D;%s\e\\\e]133;A\e\\' "$last_status"
+    return "$last_status"
+}
+
+add-zsh-hook preexec _osc133_preexec
+add-zsh-hook precmd _osc133_precmd
