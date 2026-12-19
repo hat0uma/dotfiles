@@ -1,14 +1,12 @@
 -- font
 -- vim.o.guifont = "UDEV Gothic,Symbols Nerd Font Mono,Twemoji Mozilla:h11"
 -- vim.o.guifont = "Sarasa Term J,Symbols Nerd Font Mono,Twemoji Mozilla:h11"
-vim.o.guifont = table.concat({
-  -- "PlemolJP",
-  -- "PlemolJP Console",
-  -- "Sarasa Term J"
-  "UDEV Gothic",
-  "Symbols Nerd Font Mono",
-  "Noto Color Emoji",
-}, ",") .. ":h14"
+-- vim.o.guifont = table.concat({
+--   "UDEV Gothic",
+--   "Symbols Nerd Font Mono",
+--   "Noto Color Emoji",
+-- }, ",") .. ":h14"
+vim.o.guifont = table.concat({ "Maple Mono NFP JPCustom", "Noto Color Emoji" }, ",") .. ":h14"
 vim.o.guifontwide = vim.o.guifont
 
 -- enable mouse

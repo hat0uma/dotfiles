@@ -119,6 +119,15 @@ return {
       input = { enabled = false },
       notifier = { enabled = true },
       picker = require("plugins.snacks.picker").opts,
+      styles = {
+        minimal = {
+          wo = {
+            -- Avoid U+2026 ("…") here so fonts/vima can treat it as 2-cell fullwidth.
+            fillchars = "eob: ,lastline:❯",
+            listchars = "extends:❯,tab:  ",
+          },
+        },
+      },
       words = {
         enabled = true,
         debounce = 100,
