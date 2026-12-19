@@ -85,8 +85,10 @@ return {
   filetypes = { "cs" },
   offset_encoding = "utf-16",
   cmd = {
-    "Microsoft.CodeAnalysis.LanguageServer",
+    vim.fn.executable("Microsoft.CodeAnalysis.LanguageServer") == 1 and "Microsoft.CodeAnalysis.LanguageServer"
+      or "roslyn-language-server",
     "--stdio",
+    "--autoLoadProjects",
     "--logLevel",
     "Information",
     "--extensionLogDirectory",
