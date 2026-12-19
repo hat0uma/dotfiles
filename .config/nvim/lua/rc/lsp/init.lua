@@ -85,6 +85,7 @@ local function ensure_lsp_runtime()
 
   ensure_diagnostics()
   require("plugins.lsp.handlers").setup()
+  require("rc.lsp.codelens").setup()
 
   local capabilities = require("plugins.completion").get_lsp_capabilities()
   capabilities.textDocument.completion.completionItem.snippetSupport = true
@@ -106,7 +107,7 @@ local function ensure_lsp_runtime()
       end
 
       if client.server_capabilities.codeLensProvider then
-        vim.lsp.codelens.enable(true, { bufnr = bufnr })
+        require("rc.lsp.codelens").attach(client, bufnr)
       end
 
       require("plugins.lsp.keymap").on_attach(client, bufnr)
