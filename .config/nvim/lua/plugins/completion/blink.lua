@@ -6,6 +6,11 @@ local WINHIGHLIGHT = "Normal:Normal,FloatBorder:Grey,CursorLine:PmenuSel,Search:
 local DISABLED_FILETYPES = { "denite-filter", "TelescopePrompt", "LspRenamePrompt" }
 local MAX_BUFFER_BYTES = 5 * 1024 * 1024
 
+local function before_cursor_matches(pattern)
+  local col = vim.fn.col(".")
+  return col >= 3 and vim.api.nvim_get_current_line():sub(col - 2, col - 1):match(pattern) ~= nil
+end
+
 local spec = {
   "saghen/blink.cmp",
   version = "1.*",
@@ -52,6 +57,15 @@ local spec = {
       },
 
       completion = {
+        trigger = {
+          show_on_blocked_trigger_characters = function()
+            if before_cursor_matches("%S ") then
+              return { "\n", "\t" }
+            end
+            return { " ", "\n", "\t" }
+          end,
+          show_on_x_blocked_trigger_characters = { " ", "'", '"', "(", "{", "[" },
+        },
         list = { selection = { preselect = false, auto_insert = true } },
         menu = {
           border = "rounded",
@@ -92,6 +106,25 @@ local spec = {
       sources = {
         default = { "lsp", "snippets", "buffer", "path" },
         providers = {
+          snippets = {
+            override = {
+              -- Keep fallback candidates after punctuation even when the LSP returns nothing.
+              get_trigger_characters = function()
+                return before_cursor_matches("%p ") and { " " } or {}
+              end,
+            },
+          },
+          lsp = {
+            override = {
+              get_completions = function(source, ctx, callback)
+                -- Some servers advertise space but return no items for TriggerCharacter.
+                if ctx.trigger.character == " " then
+                  ctx = setmetatable({ trigger = { kind = "manual" } }, { __index = ctx })
+                end
+                return source:get_completions(ctx, callback)
+              end,
+            },
+          },
           buffer = {
             opts = {
               get_bufnrs = function()
