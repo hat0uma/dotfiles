@@ -1,0 +1,33 @@
+# [font.editor]
+# family = "Cascadia Mono"
+# size_pt = 12.0
+# fallbacks = ["Consolas", "BIZ UDGothic", "Yu Gothic UI", "Meiryo", "Segoe UI Emoji"]
+
+# [font.terminal]
+# family = "Cascadia Mono"
+# size_pt = 12.0
+# fallbacks = ["Consolas", "MS Gothic"]
+
+# [cellwidths]
+# auto = true
+# include = []   # East Asian Ambiguous に加えて計測する文字
+# exclude = []   # フォントに関係なく 2 セルにしない文字
+
+# [connection.local]
+# extra_args = []
+
+# [browser]
+# allow_local = true
+# allowed_remote_targets = []
+# allowed_script_origins = []
+
+# [startup]
+# cols = 100
+# rows = 35
+# width = 1280
+# height = 800
+# log_startup_timings = false
+# delay_gpu_init_ms = 0
+# gpu = "auto"
+# use_daemon = false
+# single_instance = false

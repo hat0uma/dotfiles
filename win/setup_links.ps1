@@ -4,6 +4,7 @@ $links = @{
     # NOTE: linkto = src
     "$env:XDG_CONFIG_HOME\nvim\"              = "$env:DOTFILES_PATH\.config\nvim"
     "$env:APPDATA\alacritty\"                 = "$env:DOTFILES_PATH\.config\alacritty"
+    "$env:APPDATA\vima\"                      = "$env:DOTFILES_PATH\.config\vima"
     "$env:APPDATA\zonvie\"                    = "$env:DOTFILES_PATH\.config\zonvie"
     "$env:USERPROFILE\.goneovim\"             = "$env:DOTFILES_PATH\.config\goneovim"
     "$env:USERPROFILE\.config\wezterm"        = "$env:DOTFILES_PATH\.config\wezterm"
