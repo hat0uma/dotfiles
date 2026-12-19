@@ -21,7 +21,7 @@ fallbacks = ["Noto Color Emoji"]
 # allowed_remote_targets = []
 # allowed_script_origins = []
 
-# [startup]
+[startup]
 # cols = 100
 # rows = 35
 # width = 1280
@@ -30,4 +30,4 @@ fallbacks = ["Noto Color Emoji"]
 # delay_gpu_init_ms = 0
 # gpu = "auto"
 # use_daemon = false
-# single_instance = false
+single_instance = true
