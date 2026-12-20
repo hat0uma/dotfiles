@@ -61,11 +61,39 @@ local modules = {
   operator_textobj = "rc.operator_textobj",
 }
 
-return setmetatable({
+local M = {
   screen_to_string = screen_to_string,
   region_to_text = region_to_text,
   get_visual_selection = get_visual_selection,
-}, {
+}
+
+-- Static declarations for language servers. Runtime access goes through __index.
+if false then
+  _G.rc = M
+  M.toys = require("rc.toys")
+  M.git = require("rc.git")
+  M.img = require("rc.img")
+  M.path = require("rc.path")
+  M.project = require("rc.project")
+  M.projectrc = require("rc.projectrc")
+  M.editor = require("rc.editor")
+  M.scratch = require("rc.scratch")
+  M.sys = require("rc.sys")
+  M.curcenter = require("rc.curcenter")
+  M.terminal = require("rc.terminal")
+  M.winbar = require("rc.winbar")
+  M.ambiwidth = require("rc.ambiwidth")
+  M.treesitter = require("rc.treesitter")
+  M.colorscheme_cache = require("rc.colorscheme_cache")
+  M.fold = require("rc.fold")
+  M.lint = require("rc.lint")
+  M.lsp = require("rc.lsp")
+  M.statuscol = require("rc.statuscol")
+  M.statusline = require("rc.statusline")
+  M.operator_textobj = require("rc.operator_textobj")
+end
+
+return setmetatable(M, {
   __index = function(self, key)
     local module = modules[key]
     if module then

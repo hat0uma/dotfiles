@@ -71,7 +71,7 @@ function M.append_path(path)
   return string.format("%s%s%s", path, sep, vim.env.PATH)
 end
 
-return setmetatable(M, {
+setmetatable(M, {
   __index = function(_, k)
     if k == "is_windows" then
       local v = rawget(M, k)
@@ -85,3 +85,5 @@ return setmetatable(M, {
     end
   end,
 })
+
+return M

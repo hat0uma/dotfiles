@@ -74,7 +74,7 @@ return {
       library = {
         { path = "wezterm-types", mods = { "wezterm" } },
         "plenary.nvim",
-        { path = vim.fn.stdpath("config") .. "/lua/rc", words = { "rc" } },
+        { path = vim.fn.stdpath("config") .. "/lua", words = { "rc" } },
       },
     },
   },

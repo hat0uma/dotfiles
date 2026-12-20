@@ -175,6 +175,20 @@ if not vim.g.vscode then
   -- vim.keymap.set("i", "jj", "<Esc>", { noremap = true, silent = true })
   vim.keymap.set("n", "<C-i>", "<C-i>", { noremap = true, silent = true })
 
+  vim.keymap.set("n", "<C-n>", "viw", { desc = "Select word" })
+  vim.keymap.set("x", "<C-n>", function()
+    require("rc.editor.multicursor").next_word()
+  end, { silent = true, desc = "Add next whole word" })
+  vim.keymap.set("n", "<C-Down>", function()
+    require("rc.editor.multicursor").down()
+  end, { desc = "Move to nearest cursor below or add one" })
+  vim.keymap.set("n", "<C-Up>", function()
+    require("rc.editor.multicursor").up()
+  end, { desc = "Move to nearest cursor above or add one" })
+  vim.keymap.set("n", "<Esc>", function()
+    require("rc.editor.multicursor").clear()
+  end, { desc = "Clear multicursors" })
+
   -- abbrevs
   vim.cmd.cabbrev("printt", "vim.print()<Left>")
 else
@@ -196,7 +210,9 @@ rc.fold.setup()
 rc.colorscheme_cache.setup_commands()
 
 if not vim.g.vscode then
-  rc.colorscheme_cache.apply()
+  if not rc.colorscheme_cache.apply() then
+    rc.colorscheme_cache.rebuild()
+  end
   rc.statusline.setup()
   rc.statuscol.setup()
   require("vim._core.ui2").enable({
@@ -208,10 +224,6 @@ if not vim.g.vscode then
 end
 
 require("config.lazy")
-
-if not vim.g.vscode and not vim.g._rc_colorscheme_cached then
-  require("lazy").load({ plugins = { "rose-pine" } })
-end
 
 rc.terminal.setup()
 rc.winbar.setup()

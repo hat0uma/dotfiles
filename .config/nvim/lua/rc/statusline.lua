@@ -62,6 +62,35 @@ local default_palette = {
   },
 }
 
+-- Read the applied highlights so cached and interactive loads use the same colors.
+local function daydream_palette()
+  local function color(group, attr)
+    local hl = api.nvim_get_hl(0, { name = group, link = false })
+    return string.format("#%06x", hl[attr or "fg"])
+  end
+  local bg = color("Normal", "bg")
+  local red, purple = color("Boolean"), color("Keyword")
+  return {
+    bg = bg,
+    bg2 = color("CursorLine", "bg"),
+    fg = color("Normal"),
+    vimode_fg = bg,
+    yellow = color("Special"),
+    cyan = color("Constant"),
+    green = color("Directory"),
+    orange = color("Number"),
+    purple = purple,
+    magenta = red,
+    grey = color("LineNr"),
+    blue = color("SpecialKey"),
+    red = red,
+    n = red,
+    v = purple,
+    V = purple,
+    ["\22"] = purple,
+  }
+end
+
 local mode_defs = {
   n = { key = "n", alias = "NORMAL", hl = "RcStlModeNormal" },
   no = { key = "magenta", alias = "NORMAL", hl = "RcStlModeOp" },
@@ -481,7 +510,7 @@ function M.render()
 end
 
 function M.setup()
-  refresh_highlights(default_palette)
+  refresh_highlights(vim.g.colors_name == "daydream" and daydream_palette() or default_palette)
 
   local group = api.nvim_create_augroup("rc.statusline", { clear = true })
 
@@ -567,6 +596,10 @@ function M.setup()
   api.nvim_create_autocmd("ColorScheme", {
     group = group,
     callback = function()
+      if vim.g.colors_name == "daydream" then
+        refresh_highlights(daydream_palette())
+        return
+      end
       local ok, cs = pcall(require, "plugins.colorscheme")
       if ok and cs and type(cs.get_statusline_palette) == "function" then
         local ok_pal, pal = pcall(cs.get_statusline_palette)

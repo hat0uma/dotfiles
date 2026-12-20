@@ -215,13 +215,6 @@ return {
     cmd = { "Octo" },
   },
   {
-    "mg979/vim-visual-multi",
-    config = function()
-      -- \\z normal
-    end,
-    keys = { "<C-n>", "<C-Down>", "<C-Up>" },
-  },
-  {
     "NvChad/nvim-colorizer.lua",
     cmd = { "ColorizerAttachToBuffer", "ColorizerDetachFromBuffer", "ColorizerReloadAllBuffers", "ColorizerToggle" },
     ft = { "css", "scss", "typescript", "typescriptreact", "javascript", "javascriptreact" },

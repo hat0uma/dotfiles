@@ -69,6 +69,7 @@ return {
       local neogit = require("neogit")
       neogit.setup({
         disable_signs = true,
+        treesitter_diff_highlight = true,
         -- neogit takes green from the `String` fg, which is gold in rose-pine.
         highlight = vim.g.colors_name and vim.g.colors_name:find("^rose%-pine") and {
           green = require("rose-pine.palette").leaf,

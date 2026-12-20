@@ -14,6 +14,8 @@ local rosepine_opts = {
   },
   highlight_groups = {
     Comment = { fg = "muted" },
+    MCursor = { fg = "base", bg = "pine" },
+    MCursorVisual = { bg = "#c9dfe2" },
   },
 }
 
@@ -22,23 +24,7 @@ return {
   name = "rose-pine",
   lazy = true,
   config = function()
-    if vim.g._rc_colorscheme_cached and not vim.g._rc_colorscheme_force_rebuild then
-      return
-    end
-    local rebuilding = vim.g._rc_colorscheme_force_rebuild == true
     require("rose-pine").setup(rosepine_opts)
-    if rebuilding then
-      vim.cmd("noautocmd colorscheme rose-pine-dawn")
-    else
-      vim.cmd.colorscheme("rose-pine-dawn")
-    end
-    -- Rose Pine reports the family name even when loading a specific variant.
-    vim.g.colors_name = "rose-pine-dawn"
-    vim.g._rc_colorscheme_force_rebuild = nil
-    require("rc.colorscheme_cache").build()
-    if rebuilding then
-      vim.api.nvim_exec_autocmds("ColorScheme", { pattern = "rose-pine-dawn", modeline = false })
-    end
   end,
 
   --- @return rc.StatuslinePalette

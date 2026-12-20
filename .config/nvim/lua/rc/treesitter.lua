@@ -19,6 +19,10 @@ local ft_aliases = {
   typescriptreact = "tsx",
 }
 
+function M.language(ft)
+  return ft_aliases[ft] or vim.treesitter.language.get_lang(ft)
+end
+
 function M.setup()
   local ignored_parsers
 
@@ -32,7 +36,7 @@ function M.setup()
 
       ignored_parsers = ignored_parsers or require("plugins.treesitter.parser").ignored_parsers
 
-      local lang = ft_aliases[ft] or vim.treesitter.language.get_lang(ft)
+      local lang = M.language(ft)
       if not lang or vim.list_contains(ignored_parsers, lang) then
         if vim.b[ev.buf].ts_highlight then
           vim.treesitter.stop(ev.buf)
